@@ -12,13 +12,6 @@ object BuildLensFrame: TBuildLensFrame
     Align = alTop
     BevelOuter = bvNone
     TabOrder = 0
-    object lblTheme: TLabel
-      Left = 512
-      Top = 14
-      Width = 39
-      Height = 15
-      Caption = 'Design:'
-    end
     object lblInfo: TLabel
       Left = 646
       Top = 14
@@ -36,52 +29,48 @@ object BuildLensFrame: TBuildLensFrame
       Top = 9
       Width = 140
       Height = 26
-      Caption = 'Aus IDE-Meldungen'
+      Caption = 'From IDE messages'
       TabOrder = 0
       OnClick = btnFromIDEClick
     end
     object btnOpen: TButton
       Left = 156
       Top = 9
-      Width = 110
+      Width = 100
       Height = 26
-      Caption = 'Log '#246'ffnen...'
+      Caption = 'Open log...'
       TabOrder = 1
       OnClick = btnOpenClick
     end
     object btnRecent: TButton
-      Left = 274
+      Left = 264
       Top = 9
-      Width = 140
+      Width = 90
       Height = 26
-      Caption = 'Zuletzt ge'#246'ffnet '#9660
+      Caption = 'Recent '#9660
       TabOrder = 2
       OnClick = btnRecentClick
     end
     object btnClear: TButton
-      Left = 422
+      Left = 362
       Top = 9
-      Width = 80
+      Width = 70
       Height = 26
-      Caption = 'Leeren'
+      Caption = 'Clear'
       TabOrder = 3
       OnClick = btnClearClick
     end
-    object cmbTheme: TComboBox
-      Left = 556
-      Top = 10
-      Width = 80
-      Height = 23
-      Hint = 'Design des Fensters (System = wie die IDE)'
-      Style = csDropDownList
+    object btnTheme: TButton
+      Left = 440
+      Top = 9
+      Width = 110
+      Height = 26
+      Hint = 'Click to switch: System (follows the IDE) -> Dark -> Light'
+      Caption = 'Theme: System'
       ParentShowHint = False
       ShowHint = True
       TabOrder = 4
-      OnSelect = cmbThemeSelect
-      Items.Strings = (
-        'System'
-        'Hell'
-        'Dunkel')
+      OnClick = btnThemeClick
     end
   end
   object pgcMain: TPageControl
@@ -93,15 +82,15 @@ object BuildLensFrame: TBuildLensFrame
     Align = alClient
     TabOrder = 1
     object tsUebersicht: TTabSheet
-      Caption = #220'bersicht'
+      Caption = 'Overview'
       object pbOverview: TPaintBox
         Left = 0
         Top = 0
         Width = 792
         Height = 435
-        Hint =
-          'Klick: im Reiter Code danach filtern  |  Strg+Klick: zum aktuell' +
-          'en Filter hinzuf'#252'gen'
+        Hint = 
+          'Click: filter by it in the Code tab  |  Ctrl+Click: add to the c' +
+          'urrent filter'
         Align = alClient
         ParentShowHint = False
         ShowHint = True
@@ -139,7 +128,7 @@ object BuildLensFrame: TBuildLensFrame
           Top = 13
           Width = 30
           Height = 15
-          Caption = 'Datei:'
+          Caption = 'File:'
         end
         object lblTextFilter: TLabel
           Left = 364
@@ -153,7 +142,7 @@ object BuildLensFrame: TBuildLensFrame
           Top = 9
           Width = 92
           Height = 23
-          Hint = 'Code, auch als Maske (z. B. W10*)'
+          Hint = 'Code, also as a mask (e.g. W10*)'
           ParentShowHint = False
           ShowHint = True
           TabOrder = 0
@@ -165,7 +154,7 @@ object BuildLensFrame: TBuildLensFrame
           Top = 9
           Width = 172
           Height = 23
-          Hint = 'Dateiname, auch als Maske (z. B. u*.pas)'
+          Hint = 'File name, also as a mask (e.g. u*.pas)'
           ParentShowHint = False
           ShowHint = True
           TabOrder = 1
@@ -177,14 +166,14 @@ object BuildLensFrame: TBuildLensFrame
           Top = 9
           Width = 180
           Height = 23
-          Hint =
-            'Sucht in Code, Datei, Zeile und Meldung - unscharf (z. B. umf f' +
-            #252'r uMainForm, ein Tippfehler erlaubt); mehrere W'#246'rter: alle' +
-            ' m'#252'ssen treffen. Enter filtert.'
+          Hint = 
+            'Searches code, file, line and message - fuzzy (e.g. umf for uMai' +
+            'nForm, one typo allowed); several words: all must match. Enter ' +
+            'filters.'
           ParentShowHint = False
           ShowHint = True
           TabOrder = 2
-          TextHint = 'Suche: Code, Datei, Zeile, Meldung ...'
+          TextHint = 'Search: code, file, line, message ...'
           OnKeyPress = FilterKeyPress
         end
         object chkFehler: TCheckBox
@@ -192,7 +181,7 @@ object BuildLensFrame: TBuildLensFrame
           Top = 42
           Width = 60
           Height = 20
-          Caption = 'Fehler'
+          Caption = 'Errors'
           Checked = True
           State = cbChecked
           TabOrder = 3
@@ -203,7 +192,7 @@ object BuildLensFrame: TBuildLensFrame
           Top = 42
           Width = 88
           Height = 20
-          Caption = 'Warnungen'
+          Caption = 'Warnings'
           Checked = True
           State = cbChecked
           TabOrder = 4
@@ -214,7 +203,7 @@ object BuildLensFrame: TBuildLensFrame
           Top = 42
           Width = 76
           Height = 20
-          Caption = 'Hinweise'
+          Caption = 'Hints'
           Checked = True
           State = cbChecked
           TabOrder = 5
@@ -225,7 +214,7 @@ object BuildLensFrame: TBuildLensFrame
           Top = 40
           Width = 66
           Height = 24
-          Caption = 'Filtern'
+          Caption = 'Filter'
           TabOrder = 6
           OnClick = btnFilterClick
         end
@@ -234,7 +223,7 @@ object BuildLensFrame: TBuildLensFrame
           Top = 40
           Width = 84
           Height = 24
-          Caption = 'R'#252'ckg'#228'ngig'
+          Caption = 'Undo'
           Enabled = False
           TabOrder = 7
           OnClick = btnUndoFilterClick
@@ -244,7 +233,7 @@ object BuildLensFrame: TBuildLensFrame
           Top = 40
           Width = 102
           Height = 24
-          Caption = 'Filter aufheben'
+          Caption = 'Clear filter'
           Enabled = False
           TabOrder = 8
           OnClick = btnResetFilterClick
@@ -261,9 +250,9 @@ object BuildLensFrame: TBuildLensFrame
         object lblHintTitle: TLabel
           Left = 10
           Top = 5
-          Width = 118
+          Width = 85
           Height = 15
-          Caption = 'Behebungsvorschlag:'
+          Caption = 'Fix suggestion:'
           Font.Charset = DEFAULT_CHARSET
           Font.Color = clWindowText
           Font.Height = -12
@@ -337,7 +326,7 @@ object BuildLensFrame: TBuildLensFrame
         HideSelection = False
         Columns = <
           item
-            Caption = 'Kategorie'
+            Caption = 'Kind'
             Width = 96
           end
           item
@@ -345,16 +334,16 @@ object BuildLensFrame: TBuildLensFrame
             Width = 72
           end
           item
-            Caption = 'Dateiname'
+            Caption = 'File name'
             Width = 200
           end
           item
             Alignment = taRightJustify
-            Caption = 'Zeile'
+            Caption = 'Line'
             Width = 60
           end
           item
-            Caption = 'Meldung'
+            Caption = 'Message'
             Width = 560
           end>
         ReadOnly = True
@@ -369,7 +358,7 @@ object BuildLensFrame: TBuildLensFrame
       end
     end
     object tsStatistik: TTabSheet
-      Caption = 'Statistik'
+      Caption = 'Statistics'
       ImageIndex = 1
       object memoStats: TMemo
         Left = 0
@@ -396,7 +385,7 @@ object BuildLensFrame: TBuildLensFrame
       end
     end
     object tsFehlercodes: TTabSheet
-      Caption = 'Fehlercodes'
+      Caption = 'Error codes'
       ImageIndex = 2
       object lvCodes: TListView
         Left = 0
@@ -412,22 +401,22 @@ object BuildLensFrame: TBuildLensFrame
             Width = 78
           end
           item
-            Caption = 'Typ'
+            Caption = 'Type'
             Width = 96
           end
           item
             Alignment = taRightJustify
-            Caption = 'Anzahl'
+            Caption = 'Count'
             Width = 72
           end
           item
-            Caption = 'Beschreibung'
+            Caption = 'Description'
             Width = 620
           end>
         ReadOnly = True
         RowSelect = True
         TabOrder = 0
-        Hint = 'Doppelklick: im Reiter Code nach diesem Code filtern'
+        Hint = 'Double-click: filter by this code in the Code tab'
         ParentShowHint = False
         ShowHint = True
         ViewStyle = vsReport
@@ -436,7 +425,7 @@ object BuildLensFrame: TBuildLensFrame
       end
     end
     object tsRohlog: TTabSheet
-      Caption = 'Rohlog'
+      Caption = 'Raw log'
       ImageIndex = 3
       object memoLog: TMemo
         Left = 0
@@ -502,8 +491,8 @@ object BuildLensFrame: TBuildLensFrame
   end
   object dlgOpen: TOpenDialog
     Filter = 
-      'Log-Dateien (*.log;*.all;*.txt)|*.log;*.all;*.txt|Alle Dateien (' +
-      '*.*)|*.*'
+      'Log files (*.log;*.all;*.txt)|*.log;*.all;*.txt|All files (*.*)|' +
+      '*.*'
     Left = 728
     Top = 4
   end
@@ -517,24 +506,24 @@ object BuildLensFrame: TBuildLensFrame
     Top = 4
     object miOnlyFile: TMenuItem
       Tag = 1
-      Caption = 'Nur diese Datei'
+      Caption = 'Only this file'
       OnClick = miRestrictClick
     end
     object miOnlyCode: TMenuItem
       Tag = 2
-      Caption = 'Nur dieser Code'
+      Caption = 'Only this code'
       OnClick = miRestrictClick
     end
     object miOnlyKind: TMenuItem
       Tag = 3
-      Caption = 'Nur diese Art'
+      Caption = 'Only this kind'
       OnClick = miRestrictClick
     end
     object miResultSep: TMenuItem
       Caption = '-'
     end
     object miOpenInEditor: TMenuItem
-      Caption = 'Im Editor '#246'ffnen'
+      Caption = 'Open in editor'
       OnClick = miOpenInEditorClick
     end
   end

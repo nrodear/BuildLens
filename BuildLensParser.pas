@@ -633,28 +633,28 @@ begin
     end;
 
     { --- Kopfzeile --- }
-    SL.Add('BUILD LOG STATISTIK');
+    SL.Add('BUILD LOG STATISTICS');
     SL.Add('===========================================');
     SL.Add('');
-    SL.Add('Projekt:        ' + IfThen(FProjectName <> '', FProjectName, '(unbekannt)'));
-    SL.Add('Konfiguration:  ' + IfThen(FConfig    <> '', FConfig,    '-'));
-    SL.Add('Plattform:      ' + IfThen(FPlatform  <> '', FPlatform,  '-'));
+    SL.Add('Project:        ' + IfThen(FProjectName <> '', FProjectName, '(unknown)'));
+    SL.Add('Configuration:  ' + IfThen(FConfig    <> '', FConfig,    '-'));
+    SL.Add('Platform:       ' + IfThen(FPlatform  <> '', FPlatform,  '-'));
 
-    SL.Add('Bauzeit:        ' + IfThen(BuildTime <> '', BuildTime, '-'));
-    SL.Add('Ergebnis:       ' + IfThen(FSuccess, 'ERFOLG', 'FEHLER'));
+    SL.Add('Build time:     ' + IfThen(BuildTime <> '', BuildTime, '-'));
+    SL.Add('Result:         ' + IfThen(FSuccess, 'SUCCESS', 'FAILED'));
 
     { --- Meldungszahlen --- }
     SL.Add('');
-    SL.Add('MELDUNGEN');
+    SL.Add('MESSAGES');
     SL.Add(LINE);
-    SL.Add(Format('  Fehler:      %d', [FTotalErrors]));
-    SL.Add(Format('  Warnungen:   %d', [FTotalWarnings]));
-    SL.Add(Format('  Hinweise:    %d', [FTotalHints]));
-    SL.Add(Format('  Gesamt:      %d', [FTotalErrors + FTotalWarnings + FTotalHints]));
+    SL.Add(Format('  Errors:      %d', [FTotalErrors]));
+    SL.Add(Format('  Warnings:    %d', [FTotalWarnings]));
+    SL.Add(Format('  Hints:       %d', [FTotalHints]));
+    SL.Add(Format('  Total:       %d', [FTotalErrors + FTotalWarnings + FTotalHints]));
 
     { --- Top Codes --- }
     SL.Add('');
-    SL.Add('HAEUFIGSTE CODES');
+    SL.Add('MOST FREQUENT CODES');
     SL.Add(LINE);
     AppendTop(SL, CodeCount, CodeDesc, 0);
 
@@ -662,7 +662,7 @@ begin
     if SymCount.Count > 0 then
     begin
       SL.Add('');
-      SL.Add('VERALTETE SYMBOLE (W1000/W1006)');
+      SL.Add('DEPRECATED SYMBOLS (W1000/W1006)');
       SL.Add(LINE);
       AppendTop(SL, SymCount, nil, 0);
     end;
@@ -671,7 +671,7 @@ begin
     if FileWarn.Count > 0 then
     begin
       SL.Add('');
-      SL.Add('DATEIEN MIT MEISTEN WARNUNGEN');
+      SL.Add('FILES WITH MOST WARNINGS');
       SL.Add(LINE);
       AppendTop(SL, FileWarn, nil, 1);
     end;
@@ -680,7 +680,7 @@ begin
     if FileHint.Count > 0 then
     begin
       SL.Add('');
-      SL.Add('DATEIEN MIT MEISTEN HINWEISEN');
+      SL.Add('FILES WITH MOST HINTS');
       SL.Add(LINE);
       AppendTop(SL, FileHint, nil, 1);
     end;

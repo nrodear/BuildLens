@@ -66,7 +66,7 @@ type
   end;
   PLensPalette = ^TLensPalette;
 
-  { Farbe der Marke zu einem Zellentext (z. B. 'Fehler'); False = keine. }
+  { Farbe der Marke zu einem Zellentext (z. B. 'Error'); False = keine. }
   TLensBadgeEvent = function(const AText: string; out AColor: TColor): Boolean of object;
 
   { Flacher Knopf. Primary: gefuellt in der Akzentfarbe. }

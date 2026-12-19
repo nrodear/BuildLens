@@ -40,7 +40,7 @@ Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
      wiederhergestellt. Nach einem Build läuft das nur, wenn die IDE im
      Vordergrund ist und nichts debuggt (sonst später) und die Ablage keinem
      anderen Programm mit eigenen Formaten/großen Daten gehört; der Knopf
-     *Aus IDE-Meldungen* darf die Ablage immer benutzen.
+     *From IDE messages* darf die Ablage immer benutzen.
    - Fehlt etwas (z. B. nach einem IDE-Update umbenannt), meldet das Plugin es
      **sichtbar**: Statuszeile im Toolfenster, `OutputDebugString` (Präfix
      `BuildLens`) und einmal je IDE-Sitzung eine Zeile in der Gruppe
@@ -91,12 +91,12 @@ Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
 3. Die IDE lädt das Package und fügt unter **Ansicht** den Eintrag
    **BuildLens** hinzu.
 
-Deinstallieren: **Tools › Optionen › IDE › Packages**, `BuildLens IDE-Plugin`
+Deinstallieren: **Tools › Optionen › IDE › Packages**, `BuildLens IDE plugin`
 auswählen und entfernen.
 
 **Umstieg vom alten Namen:** Das Plugin hieß bis Version 0.0.1 *BuildLogStats*.
 Vor dem Installieren von `BuildLens.bpl` das alte Package `BuildLogStats.bpl`
-deinstallieren (sonst laufen beide Leser parallel). Die Liste „Zuletzt geöffnet"
+deinstallieren (sonst laufen beide Leser parallel). Die Liste *Recent*
 wird beim ersten Start aus `%APPDATA%\BuildLogStats\recent.ini` übernommen.
 
 ---
@@ -104,16 +104,19 @@ wird beim ersten Start aus `%APPDATA%\BuildLogStats\recent.ini` übernommen.
 ## Bedienung
 
 Fenster öffnen über **Ansicht › BuildLens** (dockbar, frei platzierbar).
+Die Oberfläche des Fensters ist englisch (Knöpfe, Reiter, Diagramme, Report,
+Behebungsvorschläge, Statuszeile); gelesen werden Logs der deutschen und der
+englischen IDE.
 
 **Toolbar**
 
 | Button (von links) | Funktion |
 |---|---|
-| Aus IDE-Meldungen | den Reiter *Erzeugen/Build* des Meldungsfensters jetzt lesen (Rückfall: jüngste Log-Datei) |
-| Log öffnen… | Log-Datei manuell auswählen |
-| Zuletzt geöffnet ▼ | Popup mit den zuletzt geöffneten Dateien |
-| Leeren | Ansicht zurücksetzen |
-| Design | **System** (Standard, wie das IDE-Design), **Hell** oder **Dunkel**; die letzte Wahl steht in `%APPDATA%\BuildLens\settings.ini` (`[Darstellung] Design=…`). Jedes Design färbt das ganze Fenster – siehe [Design](#design) |
+| From IDE messages | den Reiter *Erzeugen/Build* des Meldungsfensters jetzt lesen (Rückfall: jüngste Log-Datei) |
+| Open log... | Log-Datei manuell auswählen |
+| Recent ▼ | Popup mit den zuletzt geöffneten Dateien |
+| Clear | Ansicht zurücksetzen |
+| Theme: … | zeigt das aktuelle Design; jeder Klick schaltet weiter: **System** (Standard, wie das IDE-Design) → **Dark** → **Light** → **System**. Die letzte Wahl steht in `%APPDATA%\BuildLens\settings.ini` (`[Darstellung] Design=…`). Jedes Design färbt das ganze Fenster – siehe [Design](#design) |
 
 Gebaut wird wie gewohnt in der IDE (Projekt › Erzeugen/Compilieren, Umschalt+F9 …);
 das Fenster aktualisiert sich danach selbst. Die Statuszeile (rot, links) nennt,
@@ -124,33 +127,33 @@ geladenen Logs steht rechts in der Reiterleiste.
 
 | Tab | Inhalt |
 |---|---|
-| Übersicht | fünf Balkendiagramme (skalieren mit dem Fenster; breit angedockt 3 + 2 nebeneinander, sonst 2 + 2 + 1): Meldungen nach Art (Fehler rot, Warnungen gelb, Hinweise grün), Top 10 Meldungscodes, Top 10 Dateien (alle Meldungen), Top 10 Dateien mit Fehlern, Top 10 veraltete Symbole (W1000/W1006); Farben je für helles und dunkles Design. Reicht die Höhe nicht, zeigt ein Diagramm nur die ersten Einträge (rechts im Titel dann z. B. „6 von 10“). Jede Zeile ist anklickbar (siehe [Filtern](#filtern)) |
-| Code | Meldungen mit kombinierbarem Filter (Art, Code, Datei, Text); zeigt Trefferliste, Rohzeile und – wenn alle Treffer denselben Code haben – den Behebungsvorschlag. Ein Klick auf dessen Kopfzeile (▾/▸ *Behebungsvorschlag zu …*) klappt ihn ein oder aus; ausgeklappt nimmt er höchstens ein Drittel des Platzes, den er sich mit der Trefferliste teilt (2 bis 6 Zeilen, längerer Text rollt) |
-| Statistik | Aufbereiteter Report (Projekt, Konfiguration, Bauzeit, Zählungen, Top-Listen) |
-| Fehlercodes | Liste aller Codes mit Typ, Anzahl und Beschreibung; Doppelklick filtert im Reiter *Code* nach dem Code |
-| Rohlog | unverändertes Log |
+| Overview | fünf Balkendiagramme (skalieren mit dem Fenster; breit angedockt 3 + 2 nebeneinander, sonst 2 + 2 + 1): *Messages by kind* (Errors rot, Warnings gelb, Hints grün), *Top 10 message codes*, *Top 10 files (messages)* (alle Meldungen), *Top 10 files with errors*, *Top 10 deprecated symbols (W1000/W1006)*; Farben je für helles und dunkles Design. Reicht die Höhe nicht, zeigt ein Diagramm nur die ersten Einträge (rechts im Titel dann z. B. „6 of 10“). Jede Zeile ist anklickbar (siehe [Filtern](#filtern)) |
+| Code | Meldungen mit kombinierbarem Filter (Art, Code, Datei, Text); zeigt Trefferliste, Rohzeile und – wenn alle Treffer denselben Code haben – den Behebungsvorschlag. Ein Klick auf dessen Kopfzeile (▾/▸ *Fix suggestion for …*) klappt ihn ein oder aus; ausgeklappt nimmt er höchstens ein Drittel des Platzes, den er sich mit der Trefferliste teilt (2 bis 6 Zeilen, längerer Text rollt) |
+| Statistics | Aufbereiteter Report (Projekt, Konfiguration, Bauzeit, Zählungen, Top-Listen) |
+| Error codes | Liste aller Codes mit Typ, Anzahl und Beschreibung (Spalten *Code*, *Type*, *Count*, *Description*); Doppelklick filtert im Reiter *Code* nach dem Code |
+| Raw log | unverändertes Log |
 
-Nach einem Build oder *Log öffnen* zeigt das Fenster die Übersicht; der Filter
+Nach einem Build oder *Open log* zeigt das Fenster die Übersicht (*Overview*); der Filter
 steht dann auf „alle Meldungen“.
 
 ### Filtern
 
 | Wo | Aktion | Wirkung |
 |---|---|---|
-| Übersicht | Klick auf Fehler / Warnungen / Hinweise | Reiter *Code*, nur diese Art |
-| Übersicht | Klick auf einen Meldungscode | Reiter *Code*, nur dieser Code |
-| Übersicht | Klick auf eine Datei | Reiter *Code*, nur Meldungen dieser Datei |
-| Übersicht | Klick auf eine Datei unter *Dateien mit Fehlern* | Reiter *Code*, nur die Fehler dieser Datei |
-| Übersicht | Klick auf ein veraltetes Symbol | Reiter *Code*, Warnungen, die das Symbol nennen |
-| Übersicht | **Strg**+Klick | zum aktuellen Filter hinzu: Art als weitere Art (ODER), sonst als weitere Bedingung (UND) |
-| Fehlercodes | Doppelklick (Strg: hinzu) | wie Klick auf einen Meldungscode |
-| Code, Trefferliste | Rechtsklick › *Nur Datei …* / *Nur Code …* / *Nur …* (Art) | den aktuellen Filter weiter einengen |
-| Code, Trefferliste | Doppelklick oder Rechtsklick › *Im Editor öffnen* | Datei öffnen, zur Zeile springen |
+| Overview | Klick auf Errors / Warnings / Hints | Reiter *Code*, nur diese Art |
+| Overview | Klick auf einen Meldungscode | Reiter *Code*, nur dieser Code |
+| Overview | Klick auf eine Datei | Reiter *Code*, nur Meldungen dieser Datei |
+| Overview | Klick auf eine Datei unter *Top 10 files with errors* | Reiter *Code*, nur die Fehler dieser Datei |
+| Overview | Klick auf ein veraltetes Symbol | Reiter *Code*, Warnungen, die das Symbol nennen |
+| Overview | **Strg**+Klick | zum aktuellen Filter hinzu: Art als weitere Art (ODER), sonst als weitere Bedingung (UND) |
+| Error codes | Doppelklick (Strg: hinzu) | wie Klick auf einen Meldungscode |
+| Code, Trefferliste | Rechtsklick › *Only file …* / *Only code …* / *Only …* (Art, z. B. *Only warnings*) | den aktuellen Filter weiter einengen |
+| Code, Trefferliste | Doppelklick oder Rechtsklick › *Open in editor* | Datei öffnen, zur Zeile springen |
 
-Im Reiter *Code* selbst: **Code** und **Datei** (Auswahl filtert sofort,
-Getipptes mit Enter oder *Filtern*; Masken mit `*` und `?`, z. B. `W10*`,
-`u*.pas`), **Text** (unscharfe Suche, siehe unten), Häkchen **Fehler / Warnungen /
-Hinweise**. Alle Teile gelten zusammen.
+Im Reiter *Code* selbst: **Code** und **File** (Auswahl filtert sofort,
+Getipptes mit Enter oder *Filter*; „(all)“ = kein Filter; Masken mit `*` und `?`, z. B. `W10*`,
+`u*.pas`), **Text** (unscharfe Suche, siehe unten), Häkchen **Errors / Warnings /
+Hints**. Alle Teile gelten zusammen.
 
 **Text** sucht über die Spalten Code, Dateiname, Zeile und Meldung, ohne
 Groß-/Kleinschreibung. Mehrere Wörter (durch Leerzeichen getrennt) müssen alle
@@ -163,15 +166,17 @@ treffen, z. B. `printer 353`. Ein Wort trifft
   wenig oder zwei vertauscht), im ganzen Wort oder am Wortanfang
   (`veraltte` → `veraltet`, `Rollbak` → `Rollback`).
 
-**Rückgängig** stellt den vorigen
-Filter wieder her (bis zu 50 Schritte), **Filter aufheben** zeigt wieder alle
+**Undo** stellt den vorigen
+Filter wieder her (bis zu 50 Schritte), **Clear filter** zeigt wieder alle
 Meldungen. Die Sortierung der Trefferliste (Klick auf die Spaltenköpfe) bleibt
 beim Filterwechsel erhalten.
 
 Die zuletzt geöffneten Dateien werden in
 `%APPDATA%\BuildLens\recent.ini` gespeichert, das gewählte Design und der
 Zustand des Behebungsvorschlags in `%APPDATA%\BuildLens\settings.ini`
-(`[Darstellung]`: `Design=System|Hell|Dunkel`, `HintCollapsed=0|1`).
+(`[Darstellung]`: `Design=System|Dark|Light`, `HintCollapsed=0|1`; die
+früheren Werte `Hell`/`Dunkel` werden weiter verstanden). Ohne Datei startet
+das Fenster mit *System*.
 
 ### Design
 
@@ -188,18 +193,18 @@ Punkt, flache Flächen, keine abgerundeten Ecken. Die Farben sind blass
 nur getönt; lesbar bleibt es über die Schrift (dunkel auf hellem, hell auf
 dunklem Grund).
 
-| Design | Farben |
+| Design (Knopf *Theme*) | Farben |
 |---|---|
 | System | aus dem IDE-Design abgeleitet (Fenster-, Flächen- und Schriftfarbe der IDE); folgt einem Wechsel des IDE-Designs sofort |
-| Hell | feste helle Palette, unabhängig von der IDE |
-| Dunkel | feste dunkle Palette, unabhängig von der IDE |
+| Dark | feste dunkle Palette, unabhängig von der IDE |
+| Light | feste helle Palette, unabhängig von der IDE |
 
 Text hat in jedem Design mindestens den Kontrast 4,5 : 1 zum Untergrund. Die
 Balken der Übersicht sind bewusst blasser; ihre Zahl steht in Textfarbe
 daneben.
 
 Nicht von BuildLens gezeichnet (Farben von Windows bzw. der IDE): die Menüs
-(*Zuletzt geöffnet*, Rechtsklick in der Trefferliste), der Dateidialog,
+(*Recent*, Rechtsklick in der Trefferliste), der Dateidialog,
 Hinweisfähnchen, Titel und Rahmen des Toolfensters, die Markierung in der
 aufgeklappten Auswahlliste und markierter Text in Eingabefeldern (Systemfarbe;
 ohne Fokus ist dort nichts markiert). Die Rollbalken
@@ -262,8 +267,9 @@ des Fensters gelesen.
 
 | Befehl | Wirkung |
 |---|---|
-| `theme=System\|Hell\|Dunkel` | Design umschalten, ohne es zu speichern |
-| `tab=0..4` | Reiter wählen (0 = Übersicht) |
+| `theme=System\|Dark\|Light` | Design umschalten, ohne es zu speichern (auch die früheren Namen `Hell`/`Dunkel`) |
+| `click=<Name>` | Knopf anklicken wie mit der Maus (z. B. `btnTheme`: nächstes Design, wird gespeichert) |
+| `tab=0..4` | Reiter wählen (0 = *Overview*, 1 = *Code*, 2 = *Statistics*, 3 = *Error codes*, 4 = *Raw log*) |
 | `load=<Datei>` | Log-Datei laden |
 | `code=<Code>` | Reiter *Code*, nach dem Code gefiltert (leer: alle) |
 | `select=<n>` | Zeile n der Trefferliste markieren |

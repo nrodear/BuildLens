@@ -113,7 +113,7 @@ type
     FFocusWnd:    HWND;      { Fokus vor dem Lesen (WM_RESTORE_FOCUS) }
     FBuildStart:  TDateTime; { Start des letzten Builds, 0 = keiner gesehen }
     FDeferred:    Boolean;   { Lesen nach dem Build wartet auf die IDE (Timer) }
-    FReadHow:     string;    { 'RTTI' / 'Zwischenablage' - fuer Status/Log }
+    FReadHow:     string;    { 'RTTI' / 'clipboard' - fuer das Protokoll }
 
     procedure WndProc(var AMsg: TMessage);
     procedure ReadAfterBuild;
@@ -869,10 +869,10 @@ begin
   if Wnd <> 0 then
     GetWindowThreadProcessId(Wnd, Pid);
   if Pid <> GetCurrentProcessId then
-    AReason := 'IDE nicht im Vordergrund'
+    AReason := 'IDE not in the foreground'
   else if Supports(BorlandIDEServices, IOTADebuggerServices, Dbg)
           and (Dbg.ProcessCount > 0) then
-    AReason := 'Debug-Sitzung laeuft';
+    AReason := 'debug session running';
   Result := AReason <> '';
 end;
 
@@ -911,7 +911,7 @@ begin
   end;
   if not OpenClipboard(0) then
   begin
-    AReason := 'Zwischenablage belegt';
+    AReason := 'clipboard in use';
     Exit(False);
   end;
   try
@@ -920,7 +920,7 @@ begin
     begin
       if not IsPlainClipFormat(Format) then
       begin
-        AReason := 'Zwischenablage eines anderen Programms enthaelt mehr als Text';
+        AReason := 'clipboard of another program holds more than text';
         Exit(False);
       end;
       Format := EnumClipboardFormats(Format);
@@ -930,7 +930,7 @@ begin
       H := GetClipboardData(CF_UNICODETEXT);
       if (H <> 0) and (GlobalSize(H) > MAX_FOREIGN_TEXT) then
       begin
-        AReason := 'grosser Text eines anderen Programms in der Zwischenablage';
+        AReason := 'large text of another program in the clipboard';
         Exit(False);
       end;
     end;
@@ -1208,7 +1208,7 @@ begin
   except
     on E: Exception do
     begin
-      FStatus := 'Build-Log nicht gelesen: ' + E.ClassName + ': ' + E.Message;
+      FStatus := 'Build log not read: ' + E.ClassName + ': ' + E.Message;
       CaptureLog(FStatus);
     end;
   end;
@@ -1262,9 +1262,9 @@ begin
     Group := Services.GetGroup(OWN_GROUP);
     if not Assigned(Group) then
       Group := Services.AddMessageGroup(OWN_GROUP);
-    Services.AddTitleMessage('BuildLens konnte das Build-Log nicht aus ' +
-      'dem Meldungsfenster lesen: ' + AReason + '. Rueckfall auf *.log-Dateien; ' +
-      'dieser Hinweis erscheint einmal je IDE-Sitzung.', Group);
+    Services.AddTitleMessage('BuildLens could not read the build log from ' +
+      'the Messages window: ' + AReason + '. Falling back to *.log files; ' +
+      'this notice appears once per IDE session.', Group);
   except
     on E: Exception do
       CaptureLog('notice ' + E.Message);
@@ -1286,11 +1286,11 @@ var
 begin
   AText := '';
   if not FindBuildGroup(Group) then
-    Exit('Reiter "Erzeugen"/"Build" nicht gefunden');
+    Exit('tab "Erzeugen"/"Build" not found');
   FGroupName := Group.Name;
   Form := FindFormByClass(MESSAGE_VIEW_FORM);
   if not Assigned(Form) then
-    Exit('Meldungsfenster (' + MESSAGE_VIEW_FORM + ') nicht gefunden');
+    Exit('Messages window (' + MESSAGE_VIEW_FORM + ') not found');
   Tree := FindBuildTree(Form, FGroupName);
   if Assigned(Tree) then
   begin
@@ -1322,7 +1322,7 @@ begin
     CaptureLog('rtti read ' + Tree.Name + ' (no compiler output)');
     Exit('');
   end;
-  Result := 'Baum des Reiters "' + FGroupName + '" nicht gefunden';
+  Result := 'tree of tab "' + FGroupName + '" not found';
 end;
 
 function TBuildCapture.Capture(out AText: string; out AFailure: string): Boolean;
@@ -1344,7 +1344,7 @@ begin
   PrevFocus := Screen.ActiveControl;
   if not ShowBuildGroup(FGroupName) then
   begin
-    AFailure := 'Reiter "Erzeugen"/"Build" nicht gefunden';
+    AFailure := 'tab "Erzeugen"/"Build" not found';
     Exit;
   end;
   Form := nil;
@@ -1353,7 +1353,7 @@ begin
     Form := FindFormByClass(MESSAGE_VIEW_FORM);
     if not Assigned(Form) then
     begin
-      AFailure := 'Meldungsfenster (' + MESSAGE_VIEW_FORM + ') nicht gefunden';
+      AFailure := 'Messages window (' + MESSAGE_VIEW_FORM + ') not found';
       Exit;
     end;
     Result := CopyShownTab(Form, AText, AFailure, Tree);
@@ -1397,7 +1397,7 @@ begin
   end;
   if not Assigned(SelectAll) or not Assigned(CopyItem) then
   begin
-    AFailure := '"Alles markieren" oder "Kopieren" fehlt im Lokalmenue des Meldungsfensters';
+    AFailure := '"Select All" or "Copy" missing in the context menu of the Messages window';
     Exit;
   end;
 
@@ -1467,7 +1467,7 @@ begin
       Exit(True);
     end;
   end;
-  AFailure := 'nichts kopiert';
+  AFailure := 'nothing copied';
 end;
 
 function TBuildCapture.ReadNow(AAfterBuild: Boolean): Boolean;
@@ -1496,7 +1496,7 @@ begin
   { 1. Wahl: RTTI - ohne Ablage, ohne Fokus, darum auch waehrend F9 }
   try
     if FileExists(TPath.Combine(BridgeDir, 'debug.nortti')) then
-      Why := 'RTTI abgeschaltet (debug.nortti)'   { nur zum Testen der 2. Wahl }
+      Why := 'RTTI disabled (debug.nortti)'   { nur zum Testen der 2. Wahl }
     else
       Why := ReadByRtti(Text);
   except
@@ -1518,26 +1518,26 @@ begin
       StartDeferral;
       if FDeferred then
       begin
-        FStatus := 'Lesen verschoben: ' + Reason;
+        FStatus := 'Reading postponed: ' + Reason;
         CaptureLog(FStatus);
         Exit(False);
       end;
     end;
     if AAfterBuild and not ClipboardSafeForAutoRead(Reason) then
-      FStatus := 'Meldungsfenster nicht gelesen: ' + Reason
+      FStatus := 'Messages window not read: ' + Reason
     else if Capture(Text, Failure) then
     begin
       Done := True;
-      FReadHow := 'Zwischenablage';
+      FReadHow := 'clipboard';
     end
     else if Failure <> '' then
     begin
-      FStatus := 'Meldungsfenster nicht lesbar: ' + Failure;
+      FStatus := 'Messages window not readable: ' + Failure;
       if AAfterBuild then
         ReportFailure(Failure);
     end
     else
-      FStatus := 'Zwischenablage belegt - Meldungsfenster nicht gelesen';
+      FStatus := 'Clipboard in use - Messages window not read';
   end;
 
   if Done then
@@ -1546,14 +1546,14 @@ begin
       Delete(Text, 1, 1);
     FLines.Text := Text;
     FSource     := csMessageView;
-    FSourceName := 'IDE-Meldungen (' + FGroupName + ') ' +
+    FSourceName := 'IDE messages (' + FGroupName + ') ' +
       FormatDateTime('hh:nn:ss', Now);
     if not LooksLikeCompilerOutput(FLines) then
     begin
       { Gelesen, nur ohne Compiler-Ausgabe: leeres Ergebnis zeigen, KEIN
         Datei-Rueckfall (eine alte Log-Datei braechte fremde Meldungen). }
       FLines.Clear;
-      FStatus := Format('Reiter "%s" enthaelt keine Compiler-Ausgabe', [FGroupName]);
+      FStatus := Format('Tab "%s" contains no compiler output', [FGroupName]);
     end;
     CaptureLog(Format('read %d lines from tab "%s" via %s',
       [FLines.Count, FGroupName, FReadHow]));
@@ -1570,15 +1570,15 @@ begin
     else
       MinAge := 0;
     if ScanForLogFile(MinAge) then
-      FStatus := FStatus + ' - Rueckfall: ' + ExtractFileName(FFoundFile)
+      FStatus := FStatus + ' - fallback: ' + ExtractFileName(FFoundFile)
     else if MinAge > 0 then
-      FStatus := FStatus + ' - keine Log-Datei seit dem Build-Start';
+      FStatus := FStatus + ' - no log file since the build started';
   except
     on E: Exception do
     begin
       FLines.Clear;
       FSource := csNone;
-      FStatus := FStatus + ' - Rueckfall gescheitert: ' + E.Message;
+      FStatus := FStatus + ' - fallback failed: ' + E.Message;
     end;
   end;
   CaptureLog('read failed: ' + FStatus);

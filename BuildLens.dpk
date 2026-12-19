@@ -22,7 +22,7 @@ package BuildLens;
 {$WRITEABLECONST OFF}
 {$MINENUMSIZE 1}
 {$IMAGEBASE $400000}
-{$DESCRIPTION 'BuildLens IDE-Plugin'}
+{$DESCRIPTION 'BuildLens IDE plugin'}
 {$IMPLICITBUILD OFF}
 
 requires

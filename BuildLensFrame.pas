@@ -121,9 +121,8 @@ type
     miOnlyKind:     TMenuItem;
     miResultSep:    TMenuItem;
     miOpenInEditor: TMenuItem;
-    lblTheme:       TLabel;
-    cmbTheme:       TComboBox;
-    procedure cmbThemeSelect(Sender: TObject);
+    btnTheme:       TButton;
+    procedure btnThemeClick(Sender: TObject);
     procedure pbOverviewPaint(Sender: TObject);
     procedure pbOverviewMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
     procedure pbOverviewMouseUp(Sender: TObject; Button: TMouseButton;
@@ -185,6 +184,7 @@ type
     FDebugBaseSet: Boolean;
     procedure LoadSettings;
     procedure SaveSettings;
+    procedure UpdateThemeButton;
     procedure BuildChrome;
     procedure LayoutHintPanel;
     procedure UpdateHintTitle;
@@ -248,10 +248,10 @@ uses
 {$R *.dfm}
 
 const
-  KindLabel: array[TMessageKind] of string = ('Fehler', 'Warnung', 'Hinweis');
-  KindPlural: array[TMessageKind] of string = ('Fehler', 'Warnungen', 'Hinweise');
+  KindLabel: array[TMessageKind] of string = ('Error', 'Warning', 'Hint');
+  KindPlural: array[TMessageKind] of string = ('Errors', 'Warnings', 'Hints');
   ALL_KINDS: TMessageKinds = [Low(TMessageKind)..High(TMessageKind)];
-  FILTER_ALL      = '(alle)';
+  FILTER_ALL      = '(all)';
   MAX_FILTER_UNDO = 50;
 
 { --------------------------------------------------------------------------- }
@@ -487,7 +487,7 @@ begin
     on E: Exception do
       CaptureLog('theme setup ' + E.ClassName + ': ' + E.Message);
   end;
-  cmbTheme.ItemIndex := Ord(FTheme);
+  UpdateThemeButton;
   try
     ApplyTheme;
     RegisterThemeNotifier;
@@ -501,7 +501,7 @@ begin
     BuildRecentMenu;
   except
     on E: Exception do
-      ShowError('Zuletzt-Liste laden', E);
+      ShowError('Loading recent files', E);
   end;
   { Nach jedem IDE-Build das gelesene Log automatisch anzeigen }
   SetCaptureListener(CaptureFinished);
@@ -634,7 +634,7 @@ begin
   if FRecentFiles.Count = 0 then
   begin
     Item         := TMenuItem.Create(mnuRecent);
-    Item.Caption := '(keine)';
+    Item.Caption := '(none)';
     Item.Enabled := False;
     mnuRecent.Items.Add(Item);
     Exit;
@@ -717,7 +717,7 @@ begin
     ShowCapturedLog(False);
   except
     on E: Exception do
-      ShowError('Build-Log anzeigen', E);
+      ShowError('Showing build log', E);
   end;
 end;
 
@@ -728,7 +728,7 @@ begin
   try
     if GBuildCapture = nil then
     begin
-      lblStatus.Caption := 'Build-Mitschnitt nicht aktiv (ToolsAPI nicht verfuegbar).';
+      lblStatus.Caption := 'Build capture not active (ToolsAPI not available).';
       Exit;
     end;
     Screen.Cursor := crHourGlass;
@@ -740,7 +740,7 @@ begin
     ShowCapturedLog(True);
   except
     on E: Exception do
-      ShowError('Aus IDE-Meldungen', E);
+      ShowError('From IDE messages', E);
   end;
 end;
 
@@ -756,7 +756,7 @@ begin
     if GBuildCapture.Status <> '' then
       lblStatus.Caption := GBuildCapture.Status
     else
-      lblStatus.Caption := 'Kein Build-Log gefunden. Bitte zuerst einen Build starten.';
+      lblStatus.Caption := 'No build log found. Run a build first.';
     Exit;
   end;
 
@@ -779,7 +779,7 @@ begin
     ResetFilterState;
 
     SetInfo(GBuildCapture.SourceName);
-    lblErrorSummary.Caption := Format('%d Fehler  |  %d Warnungen  |  %d Hinweise',
+    lblErrorSummary.Caption := Format('%d errors  |  %d warnings  |  %d hints',
       [FStats.TotalErrors, FStats.TotalWarnings, FStats.TotalHints]);
     { Status: '' oder der Hinweis, warum nur der Rueckfall griff }
     lblStatus.Caption := GBuildCapture.Status;
@@ -818,7 +818,7 @@ begin
     ResetFilterState;   { sonst blieben Filter und Treffer des vorigen Logs }
 
     SetInfo(ExtractFileName(AFileName));
-    lblErrorSummary.Caption := Format('%d Fehler  |  %d Warnungen  |  %d Hinweise',
+    lblErrorSummary.Caption := Format('%d errors  |  %d warnings  |  %d hints',
       [FStats.TotalErrors, FStats.TotalWarnings, FStats.TotalHints]);
 
     pgcMain.ActivePage := tsUebersicht;
@@ -858,7 +858,10 @@ type
   end;
 
 const
-  THEME_NAMES: array[TLensTheme] of string = ('System', 'Hell', 'Dunkel');
+  THEME_NAMES: array[TLensTheme] of string = ('System', 'Light', 'Dark');
+  { fruehere Werte in settings.ini und debug.cmd (bis die Oberflaeche
+    englisch wurde) - werden beim Lesen weiter verstanden }
+  THEME_NAMES_OLD: array[TLensTheme] of string = ('System', 'Hell', 'Dunkel');
   SETTINGS_SECTION = 'Darstellung';
   SETTINGS_THEME   = 'Design';
   SETTINGS_HINT    = 'HintCollapsed';   { 0/1: Behebungsvorschlag eingeklappt }
@@ -879,6 +882,21 @@ begin
     FFrame.IDEThemeChanged;
 end;
 
+function ThemeFromName(const AName: string; var ATheme: TLensTheme): Boolean;
+{ System/Light/Dark, auch die frueheren Werte Hell/Dunkel; unbekannt:
+  ATheme bleibt, Result False. }
+var
+  T: TLensTheme;
+begin
+  for T := Low(TLensTheme) to High(TLensTheme) do
+    if SameText(AName, THEME_NAMES[T]) or SameText(AName, THEME_NAMES_OLD[T]) then
+    begin
+      ATheme := T;
+      Exit(True);
+    end;
+  Result := False;
+end;
+
 function SettingsIniPath: string;
 begin
   Result := IncludeTrailingPathDelimiter(GetEnvironmentVariable('APPDATA')) +
@@ -889,7 +907,6 @@ procedure TBuildLensFrame.LoadSettings;
 var
   Ini: TIniFile;
   S:   string;
-  T:   TLensTheme;
 begin
   if not FileExists(SettingsIniPath) then Exit;
   Ini := TIniFile.Create(SettingsIniPath);
@@ -899,9 +916,7 @@ begin
   finally
     Ini.Free;
   end;
-  for T := Low(TLensTheme) to High(TLensTheme) do
-    if SameText(S, THEME_NAMES[T]) then
-      FTheme := T;
+  ThemeFromName(S, FTheme);
 end;
 
 procedure TBuildLensFrame.SaveSettings;
@@ -1185,17 +1200,28 @@ begin
   end;
 end;
 
-procedure TBuildLensFrame.cmbThemeSelect(Sender: TObject);
+procedure TBuildLensFrame.UpdateThemeButton;
+{ Der Knopf zeigt das aktuelle Design. }
+begin
+  btnTheme.Caption := 'Theme: ' + THEME_NAMES[FTheme];
+end;
+
+procedure TBuildLensFrame.btnThemeClick(Sender: TObject);
+{ Jeder Klick schaltet weiter: System -> Dark -> Light -> System. }
 begin
   try
-    if (cmbTheme.ItemIndex < Ord(Low(TLensTheme)))
-       or (cmbTheme.ItemIndex > Ord(High(TLensTheme))) then Exit;
-    FTheme := TLensTheme(cmbTheme.ItemIndex);
+    case FTheme of
+      ltSystem: FTheme := ltDark;
+      ltDark:   FTheme := ltLight;
+    else
+      FTheme := ltSystem;
+    end;
+    UpdateThemeButton;
     ApplyTheme;
     SaveSettings;   { die letzte Wahl gilt beim naechsten Start }
   except
     on E: Exception do
-      ShowError('Design', E);
+      ShowError('Theme', E);
   end;
 end;
 
@@ -1204,7 +1230,8 @@ end;
 { --------------------------------------------------------------------------- }
 
 procedure TBuildLensFrame.RunDebugCommand(const ALine: string);
-{ Eine Zeile "name=wert": theme=System|Hell|Dunkel, tab=0..4, load=<Datei>,
+{ Eine Zeile "name=wert": theme=System|Light|Dark (auch Hell/Dunkel),
+  click=<Knopf> (z. B. btnTheme: wie ein Klick, speichert), tab=0..4, load=<Datei>,
   code=<Meldungscode> (Reiter Code, gefiltert), select=<Zeile der
   Trefferliste>, hot=/cold=<Komponente> (Maus darueber/weg),
   drop=<Auswahlfeld> (aufklappen), hint=0|1 (Behebungsvorschlag aus- bzw.
@@ -1235,13 +1262,19 @@ begin
   CaptureLog('debug.cmd ' + ALine);
   if Key = 'theme' then
   begin
-    for T := Low(TLensTheme) to High(TLensTheme) do
-      if SameText(Value, THEME_NAMES[T]) then
-      begin
-        FTheme := T;
-        cmbTheme.ItemIndex := Ord(T);
-        ApplyTheme;   { ohne Speichern }
-      end;
+    T := FTheme;
+    if ThemeFromName(Value, T) then
+    begin
+      FTheme := T;
+      UpdateThemeButton;
+      ApplyTheme;   { ohne Speichern }
+    end;
+  end
+  else if Key = 'click' then
+  begin
+    Comp := FindComponent(Value);
+    if Comp is TButton then
+      TButton(Comp).Click;
   end
   else if Key = 'tab' then
     pgcMain.ActivePageIndex := StrToIntDef(Value, 0)
@@ -1384,7 +1417,7 @@ begin
   if Fit < Count then
   begin
     Count := Fit;
-    Note := Format('%d von %d', [Count, Length(AItems)]);
+    Note := Format('%d of %d', [Count, Length(AItems)]);
   end;
 
   R := Rect(Inner.Left, Inner.Top, Inner.Right, Inner.Top + TitleH - S(4));
@@ -1406,7 +1439,7 @@ begin
   begin
     ACanvas.Font.Color := APal.Muted;
     R := Rect(Inner.Left, Inner.Top + TitleH, Inner.Right, Inner.Bottom);
-    DrawTextIn(ACanvas, 'keine Eintr'#$00E4'ge', R, DT_CENTER or DT_VCENTER);
+    DrawTextIn(ACanvas, 'no entries', R, DT_CENTER or DT_VCENTER);
     Exit;
   end;
 
@@ -1550,20 +1583,20 @@ begin
   if not FOvHasData then
   begin
     ACanvas.Font.Color := FPal.Muted;
-    DrawTextIn(ACanvas, 'Noch keine Daten - nach einem Build erscheint die ' +
-      #$00DC'bersicht hier (oder "Aus IDE-Meldungen" / "Log '#$00F6'ffnen").', ARect,
+    DrawTextIn(ACanvas, 'No data yet - the overview appears here after a ' +
+      'build (or use "From IDE messages" / "Open log").', ARect,
       DT_CENTER or DT_VCENTER or DT_END_ELLIPSIS);
     Exit;
   end;
 
   SetLength(Kinds, 3);
-  Kinds[0].Text := 'Fehler';
+  Kinds[0].Text := KindPlural[mkFehler];
   Kinds[0].Value := FOvTotals[mkFehler];
   Kinds[0].Color := FPal.Role[brError];
-  Kinds[1].Text := 'Warnungen';
+  Kinds[1].Text := KindPlural[mkWarnung];
   Kinds[1].Value := FOvTotals[mkWarnung];
   Kinds[1].Color := FPal.Role[brWarning];
-  Kinds[2].Text := 'Hinweise';
+  Kinds[2].Text := KindPlural[mkHinweis];
   Kinds[2].Value := FOvTotals[mkHinweis];
   Kinds[2].Color := FPal.Role[brHint];
 
@@ -1577,26 +1610,26 @@ begin
   H := Area.Height;
   if W >= H * 1.6 then
   begin
-    Chart(Cell(0, 0, 1/3, 0.5), 'Meldungen nach Art', Kinds, otKind);
-    Chart(Cell(1/3, 0, 2/3, 0.5), Format('Top %d Meldungscodes', [OVERVIEW_TOP]),
+    Chart(Cell(0, 0, 1/3, 0.5), 'Messages by kind', Kinds, otKind);
+    Chart(Cell(1/3, 0, 2/3, 0.5), Format('Top %d message codes', [OVERVIEW_TOP]),
       PairsToItems(FOvCodes, True, brNeutral, FPal), otCode);
-    Chart(Cell(2/3, 0, 1, 0.5), Format('Top %d veraltete Symbole (W1000/W1006)', [OVERVIEW_TOP]),
+    Chart(Cell(2/3, 0, 1, 0.5), Format('Top %d deprecated symbols (W1000/W1006)', [OVERVIEW_TOP]),
       PairsToItems(FOvSymbols, False, brWarning, FPal), otSymbol);
-    Chart(Cell(0, 0.5, 0.5, 1), Format('Top %d Dateien (Meldungen)', [OVERVIEW_TOP]),
+    Chart(Cell(0, 0.5, 0.5, 1), Format('Top %d files (messages)', [OVERVIEW_TOP]),
       PairsToItems(FOvFiles, False, brNeutral, FPal), otFile);
-    Chart(Cell(0.5, 0.5, 1, 1), Format('Top %d Dateien mit Fehlern', [OVERVIEW_TOP]),
+    Chart(Cell(0.5, 0.5, 1, 1), Format('Top %d files with errors', [OVERVIEW_TOP]),
       PairsToItems(FOvErrFiles, False, brError, FPal), otErrorFile);
   end
   else
   begin
-    Chart(Cell(0, 0, 0.5, 1/3), 'Meldungen nach Art', Kinds, otKind);
-    Chart(Cell(0.5, 0, 1, 1/3), Format('Top %d Meldungscodes', [OVERVIEW_TOP]),
+    Chart(Cell(0, 0, 0.5, 1/3), 'Messages by kind', Kinds, otKind);
+    Chart(Cell(0.5, 0, 1, 1/3), Format('Top %d message codes', [OVERVIEW_TOP]),
       PairsToItems(FOvCodes, True, brNeutral, FPal), otCode);
-    Chart(Cell(0, 1/3, 0.5, 2/3), Format('Top %d Dateien (Meldungen)', [OVERVIEW_TOP]),
+    Chart(Cell(0, 1/3, 0.5, 2/3), Format('Top %d files (messages)', [OVERVIEW_TOP]),
       PairsToItems(FOvFiles, False, brNeutral, FPal), otFile);
-    Chart(Cell(0.5, 1/3, 1, 2/3), Format('Top %d Dateien mit Fehlern', [OVERVIEW_TOP]),
+    Chart(Cell(0.5, 1/3, 1, 2/3), Format('Top %d files with errors', [OVERVIEW_TOP]),
       PairsToItems(FOvErrFiles, False, brError, FPal), otErrorFile);
-    Chart(Cell(0, 2/3, 1, 1), Format('Top %d veraltete Symbole (W1000/W1006)', [OVERVIEW_TOP]),
+    Chart(Cell(0, 2/3, 1, 1), Format('Top %d deprecated symbols (W1000/W1006)', [OVERVIEW_TOP]),
       PairsToItems(FOvSymbols, False, brWarning, FPal), otSymbol);
   end;
 end;
@@ -1703,7 +1736,7 @@ begin
       NavigateFromOverview(I, ssCtrl in Shift);
   except
     on E: Exception do
-      ShowError('Uebersicht', E);
+      ShowError('Overview', E);
   end;
 end;
 
@@ -1885,7 +1918,7 @@ end;
 { --------------------------------------------------------------------------- }
 
 procedure FillCombo(ACombo: TComboBox; AValues: TStringList);
-{ '(alle)' und danach die Werte (sortiert, ohne Dubletten). }
+{ '(all)' und danach die Werte (sortiert, ohne Dubletten). }
 var
   S: string;
 begin
@@ -2020,9 +2053,9 @@ begin
   if FStats.Messages.Count = 0 then
     lblCodeCount.Caption := ''
   else if FFilter.IsAll then
-    lblCodeCount.Caption := Format('%d Meldungen', [Length(FCodeMsgs)])
+    lblCodeCount.Caption := Format('%d messages', [Length(FCodeMsgs)])
   else
-    lblCodeCount.Caption := Format('%d von %d Meldungen',
+    lblCodeCount.Caption := Format('%d of %d messages',
       [Length(FCodeMsgs), FStats.Messages.Count]);
   UpdateHintPanel;
 end;
@@ -2048,9 +2081,9 @@ procedure TBuildLensFrame.UpdateHintTitle;
 { Kopfzeile des Behebungsvorschlags: Pfeil (zeigt den Zustand) und Code. }
 begin
   if FHintCollapsed then
-    lblHintTitle.Caption := #$25B8' Behebungsvorschlag zu ' + FHintCode
+    lblHintTitle.Caption := #$25B8' Fix suggestion for ' + FHintCode
   else
-    lblHintTitle.Caption := #$25BE' Behebungsvorschlag zu ' + FHintCode;
+    lblHintTitle.Caption := #$25BE' Fix suggestion for ' + FHintCode;
 end;
 
 procedure TBuildLensFrame.LayoutHintPanel;
@@ -2096,7 +2129,7 @@ begin
     SaveSettings;   { gilt auch beim naechsten Start }
   except
     on E: Exception do
-      ShowError('Behebungsvorschlag', E);
+      ShowError('Fix suggestion', E);
   end;
 end;
 
@@ -2324,9 +2357,9 @@ begin
     miOpenInEditor.Enabled := Has and (Msg.FileName <> '');
     if Has then
     begin
-      miOnlyFile.Caption := 'Nur Datei ' + StringReplace(Msg.FileName, '&', '&&', [rfReplaceAll]);
-      miOnlyCode.Caption := 'Nur Code ' + Msg.Code;
-      miOnlyKind.Caption := 'Nur ' + KindPlural[Msg.Kind];
+      miOnlyFile.Caption := 'Only file ' + StringReplace(Msg.FileName, '&', '&&', [rfReplaceAll]);
+      miOnlyCode.Caption := 'Only code ' + Msg.Code;
+      miOnlyKind.Caption := 'Only ' + LowerCase(KindPlural[Msg.Kind]);
     end;
   except
     on E: Exception do
@@ -2458,7 +2491,7 @@ var
 begin
   if AMsg.FileName = '' then
   begin
-    lblStatus.Caption := 'Die Meldung nennt keine Datei.';
+    lblStatus.Caption := 'The message names no file.';
     Exit;
   end;
   Line := AMsg.Line;
@@ -2467,7 +2500,7 @@ begin
   FullPath := FindFileInProjectGroup(AMsg.FileName);
   if FullPath = '' then
   begin
-    lblStatus.Caption := Format('"%s" wurde in der Projektgruppe nicht gefunden.',
+    lblStatus.Caption := Format('"%s" was not found in the project group.',
       [AMsg.FileName]);
     Exit;
   end;

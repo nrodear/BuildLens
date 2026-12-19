@@ -1,8 +1,9 @@
 unit BuildLensHints;
 
 {
-  Fix-Vorschlaege fuer bekannte Delphi-Compiler-Codes (dcc32/dcc64).
-  Wird im BuildLens-Fenster angezeigt, wenn ein Code gefiltert wird.
+  Fix-Vorschlaege fuer bekannte Delphi-Compiler-Codes (dcc32/dcc64), auf
+  Englisch wie die ganze Oberflaeche. Wird im BuildLens-Fenster angezeigt,
+  wenn ein Code gefiltert wird.
 }
 
 interface
@@ -26,148 +27,148 @@ begin
   { ------------------------------------------------------------------ }
 
   GHints.Add('W1000',
-    'Symbol ist veraltet - ersetzen Sie es durch die empfohlene Alternative:' + sLineBreak +
+    'Symbol is deprecated - replace it with the recommended alternative:' + sLineBreak +
     '  StartTransaction  ->  Connection.BeginTrans' + sLineBreak +
     '  Commit            ->  Connection.CommitTrans' + sLineBreak +
     '  Rollback          ->  Connection.RollbackTrans' + sLineBreak +
-    '  Suspend/Resume    ->  Synchronisierungsobjekte (TEvent, TCriticalSection)' + sLineBreak +
-    '  StrPas/StrPCopy   ->  Entsprechende SysUtils-Funktionen' + sLineBreak +
+    '  Suspend/Resume    ->  synchronization objects (TEvent, TCriticalSection)' + sLineBreak +
+    '  StrPas/StrPCopy   ->  corresponding SysUtils functions' + sLineBreak +
     '  FileAge(string)   ->  FileAge(string, TDateTime)');
 
   GHints.Add('W1010',
-    'Methode verbirgt eine virtuelle Methode des Basistyps.' + sLineBreak +
-    'Loesungen:' + sLineBreak +
-    '  1. Beabsichtigt: fuegen Sie "reintroduce" hinzu:' + sLineBreak +
+    'Method hides a virtual method of the base type.' + sLineBreak +
+    'Solutions:' + sLineBreak +
+    '  1. Intended: add "reintroduce":' + sLineBreak +
     '       procedure ToString: string; reintroduce;' + sLineBreak +
-    '  2. Nicht beabsichtigt: Methode umbenennen.' + sLineBreak +
-    '  3. Basisklassen-Methode ueberschreiben: "override" verwenden.');
+    '  2. Not intended: rename the method.' + sLineBreak +
+    '  3. To override the base class method: use "override".');
 
   GHints.Add('W1035',
-    'Rueckgabewert der Funktion ist nicht in allen Pfaden definiert.' + sLineBreak +
-    'Loesung: Result am Anfang initialisieren:' + sLineBreak +
-    '  Result := Default(ReturnType);  // generisch' + sLineBreak +
-    '  Result := nil;   // fuer Objekte/Zeiger' + sLineBreak +
-    '  Result := False; // fuer Boolean' + sLineBreak +
-    '  Result := 0;     // fuer Integer');
+    'Return value of the function is not defined on all paths.' + sLineBreak +
+    'Solution: initialize Result at the start:' + sLineBreak +
+    '  Result := Default(ReturnType);  // generic' + sLineBreak +
+    '  Result := nil;   // for objects/pointers' + sLineBreak +
+    '  Result := False; // for Boolean' + sLineBreak +
+    '  Result := 0;     // for Integer');
 
   GHints.Add('W1036',
-    'Variable wird moeglicherweise ohne Initialisierung verwendet.' + sLineBreak +
-    'Loesung: Variable vor der ersten Verwendung initialisieren:' + sLineBreak +
+    'Variable might be used without initialization.' + sLineBreak +
+    'Solution: initialize the variable before its first use:' + sLineBreak +
     '  MyVar := Default(TVarType);' + sLineBreak +
-    '  MyVar := 0;  // fuer Integer/Float' + sLineBreak +
-    '  MyVar := '''';  // fuer String');
+    '  MyVar := 0;  // for Integer/Float' + sLineBreak +
+    '  MyVar := '''';  // for String');
 
   GHints.Add('W1037',
-    'Konstantes Objekt wird als var-Parameter uebergeben.' + sLineBreak +
-    'Loesungen:' + sLineBreak +
-    '  1. Parameter von "var" auf "const" aendern (wenn moeglich).' + sLineBreak +
-    '  2. Eine lokale Variable als Zwischenpuffer verwenden.' + sLineBreak +
-    '  3. Explizite Typumwandlung mit Variable:' + sLineBreak +
-    '       var Tmp: TType := Konstante;  DoSomething(Tmp);');
+    'Constant object is passed as a var parameter.' + sLineBreak +
+    'Solutions:' + sLineBreak +
+    '  1. Change the parameter from "var" to "const" (if possible).' + sLineBreak +
+    '  2. Use a local variable as an intermediate buffer.' + sLineBreak +
+    '  3. Explicit conversion via a variable:' + sLineBreak +
+    '       var Tmp: TType := Constant;  DoSomething(Tmp);');
 
   GHints.Add('W1044',
-    'Bedenkliche Typumwandlung von string nach PAnsiChar.' + sLineBreak +
-    'Loesung: Explizit ueber AnsiString konvertieren:' + sLineBreak +
+    'Suspicious typecast of string to PAnsiChar.' + sLineBreak +
+    'Solution: convert explicitly via AnsiString:' + sLineBreak +
     '  PAnsiChar(AnsiString(MyString))' + sLineBreak +
-    'Oder die API durch eine Unicode-faehige Variante ersetzen.');
+    'Or replace the API with a Unicode-capable variant.');
 
   GHints.Add('W1050',
-    'WideChar (Char) kann nicht direkt in Set-Ausdruecken verwendet werden.' + sLineBreak +
-    'Loesung: CharInSet aus System.SysUtils verwenden:' + sLineBreak +
-    '  Vorher:  if C in [''a''..''z'', ''A''..''Z''] then' + sLineBreak +
-    '  Nachher: if CharInSet(C, [''a''..''z'', ''A''..''Z'']) then' + sLineBreak +
-    'Stellen Sie sicher, dass System.SysUtils in der uses-Klausel steht.');
+    'WideChar (Char) cannot be used directly in set expressions.' + sLineBreak +
+    'Solution: use CharInSet from System.SysUtils:' + sLineBreak +
+    '  Before: if C in [''a''..''z'', ''A''..''Z''] then' + sLineBreak +
+    '  After:  if CharInSet(C, [''a''..''z'', ''A''..''Z'']) then' + sLineBreak +
+    'Make sure System.SysUtils is in the uses clause.');
 
   GHints.Add('W1055',
-    'PUBLISHED hat RTTI ($M+) zum Typ hinzugefuegt.' + sLineBreak +
-    'Loesungen:' + sLineBreak +
-    '  1. Klasse von TPersistent ableiten (traegt RTTI bereits).' + sLineBreak +
-    '  2. {$M+} explizit vor der Klassendefinition setzen.' + sLineBreak +
-    '  3. Wenn RTTI nicht benoetigt wird: published in public aendern.');
+    'PUBLISHED caused RTTI ($M+) to be added to the type.' + sLineBreak +
+    'Solutions:' + sLineBreak +
+    '  1. Derive the class from TPersistent (already carries RTTI).' + sLineBreak +
+    '  2. Set {$M+} explicitly before the class definition.' + sLineBreak +
+    '  3. If RTTI is not needed: change published to public.');
 
   GHints.Add('W1057',
-    'Implizite Konvertierung von AnsiChar nach string.' + sLineBreak +
-    'Loesung: Explizit konvertieren:' + sLineBreak +
+    'Implicit conversion from AnsiChar to string.' + sLineBreak +
+    'Solution: convert explicitly:' + sLineBreak +
     '  string(MyAnsiChar)   // AnsiChar -> string' + sLineBreak +
     '  Char(MyAnsiChar)     // AnsiChar -> WideChar' + sLineBreak +
-    'Oder den Code auf Unicode-Strings umstellen.');
+    'Or move the code to Unicode strings.');
 
   GHints.Add('W1058',
-    'Implizite String-Konvertierung mit potenziellem Datenverlust (string -> AnsiString).' + sLineBreak +
-    'Loesung: Explizit konvertieren:' + sLineBreak +
-    '  AnsiString(MyString)          // direkte Umwandlung' + sLineBreak +
-    '  UTF8Encode(MyString)          // fuer UTF-8-Kontext' + sLineBreak +
-    'Pruefe ob die API wirklich AnsiString erfordert oder Unicode-Variante verfuegbar ist.');
+    'Implicit string conversion with potential data loss (string -> AnsiString).' + sLineBreak +
+    'Solution: convert explicitly:' + sLineBreak +
+    '  AnsiString(MyString)          // direct conversion' + sLineBreak +
+    '  UTF8Encode(MyString)          // for a UTF-8 context' + sLineBreak +
+    'Check whether the API really requires AnsiString or a Unicode variant is available.');
 
   { ------------------------------------------------------------------ }
   {  Hinweise                                                            }
   { ------------------------------------------------------------------ }
 
   GHints.Add('H2077',
-    'Ein zugewiesener Wert wird nie gelesen (Dead Assignment).' + sLineBreak +
-    'Loesungen:' + sLineBreak +
-    '  1. Zuweisung entfernen, wenn sie keinen Effekt hat.' + sLineBreak +
-    '  2. Pruefen ob eine Exit-Bedingung fehlt.' + sLineBreak +
-    '  3. Pruefen ob Result falsch initialisiert wird (Funktion).');
+    'A value assigned is never used (dead assignment).' + sLineBreak +
+    'Solutions:' + sLineBreak +
+    '  1. Remove the assignment if it has no effect.' + sLineBreak +
+    '  2. Check whether an exit condition is missing.' + sLineBreak +
+    '  3. Check whether Result is initialized incorrectly (function).');
 
   GHints.Add('H2164',
-    'Variable wird deklariert aber nie verwendet.' + sLineBreak +
-    'Loesungen:' + sLineBreak +
-    '  1. Variable entfernen.' + sLineBreak +
-    '  2. Mit {$HINTS OFF} ... {$HINTS ON} um die Stelle unterdruecken (nicht empfohlen).' + sLineBreak +
-    '  3. Pruefen ob die Variable versehentlich nicht gesetzt wird.');
+    'Variable is declared but never used.' + sLineBreak +
+    'Solutions:' + sLineBreak +
+    '  1. Remove the variable.' + sLineBreak +
+    '  2. Suppress it with {$HINTS OFF} ... {$HINTS ON} around the spot (not recommended).' + sLineBreak +
+    '  3. Check whether the variable is accidentally never set.');
 
   GHints.Add('H2219',
-    'Privates Symbol (Methode/Feld) ist deklariert aber wird nie verwendet.' + sLineBreak +
-    'Loesungen:' + sLineBreak +
-    '  1. Symbol entfernen.' + sLineBreak +
-    '  2. Pruefen ob es irrtuemlicherweise nicht aufgerufen wird.' + sLineBreak +
-    '  3. Sichtbarkeit auf public erhoehen, wenn beabsichtigt.');
+    'Private symbol (method/field) is declared but never used.' + sLineBreak +
+    'Solutions:' + sLineBreak +
+    '  1. Remove the symbol.' + sLineBreak +
+    '  2. Check whether it is mistakenly never called.' + sLineBreak +
+    '  3. Raise the visibility to public if intended.');
 
   GHints.Add('H2365',
-    'Compiler-Direktive ist nicht standardisiert.' + sLineBreak +
-    'Loesungen:' + sLineBreak +
-    '  1. Schreibweise der Direktive pruefen (Gross-/Kleinschreibung).' + sLineBreak +
-    '  2. Sicherstellen, dass die Direktive in dieser Delphi-Version unterstuetzt wird.');
+    'Compiler directive is not standard.' + sLineBreak +
+    'Solutions:' + sLineBreak +
+    '  1. Check the spelling of the directive (upper/lower case).' + sLineBreak +
+    '  2. Make sure the directive is supported in this Delphi version.');
 
   GHints.Add('H2443',
-    'Inline-Funktion konnte nicht expandiert werden, weil eine Unit in der uses-Klausel fehlt.' + sLineBreak +
-    'Haeufige Faelle und Loesungen:' + sLineBreak +
-    '  MessageDlg / MessageDlgPos  ->  System.UITypes zur uses-Liste hinzufuegen' + sLineBreak +
-    '  TDataSet.IsEmpty            ->  Data.DB hinzufuegen' + sLineBreak +
-    '  TDataSet.Active             ->  Data.DB hinzufuegen' + sLineBreak +
-    'Die fehlende Unit in der uses-Klausel der .pas-Datei erganzen.');
+    'Inline function could not be expanded because a unit is missing from the uses clause.' + sLineBreak +
+    'Common cases and solutions:' + sLineBreak +
+    '  MessageDlg / MessageDlgPos  ->  add System.UITypes to the uses list' + sLineBreak +
+    '  TDataSet.IsEmpty            ->  add Data.DB' + sLineBreak +
+    '  TDataSet.Active             ->  add Data.DB' + sLineBreak +
+    'Add the missing unit to the uses clause of the .pas file.');
 
   GHints.Add('H2161',
-    'Doppelte Resource gefunden; eine wird verworfen.' + sLineBreak +
-    'Loesung: Pruefen Sie ob mehrere .res-Dateien dieselbe Resource (z.B. VERSIONINFO) enthalten.' + sLineBreak +
-    'Haeufige Ursache: midas.res wird doppelt eingebunden. Enfernen Sie den expliziten' + sLineBreak +
-    'Link auf midas.res oder schliessen Sie die Konflikt-Bibliothek aus.');
+    'Duplicate resource found; one is discarded.' + sLineBreak +
+    'Solution: check whether several .res files contain the same resource (e.g. VERSIONINFO).' + sLineBreak +
+    'Common cause: midas.res is linked twice. Remove the explicit' + sLineBreak +
+    'link to midas.res or exclude the conflicting library.');
 
   { ------------------------------------------------------------------ }
   {  Fehler                                                              }
   { ------------------------------------------------------------------ }
 
   GHints.Add('E2003',
-    'Undeklarierter Bezeichner - der verwendete Name ist nicht sichtbar.' + sLineBreak +
-    'Loesungen:' + sLineBreak +
-    '  1. Fehlende Unit in der uses-Klausel erganzen.' + sLineBreak +
-    '  2. Tippfehler im Bezeichnernamen pruefen.' + sLineBreak +
-    '  3. Sichtbarkeitsbereich (private/protected/public) pruefen.' + sLineBreak +
-    '  4. Circular-Unit-Dependency aufloesen (Interface/Implementation uses trennen).');
+    'Undeclared identifier - the name used is not visible.' + sLineBreak +
+    'Solutions:' + sLineBreak +
+    '  1. Add the missing unit to the uses clause.' + sLineBreak +
+    '  2. Check the identifier name for typos.' + sLineBreak +
+    '  3. Check the visibility (private/protected/public).' + sLineBreak +
+    '  4. Resolve a circular unit dependency (split interface/implementation uses).');
 
   GHints.Add('E2010',
-    'Inkompatible Typen - Ziel- und Quelltyp passen nicht zusammen.' + sLineBreak +
-    'Loesungen:' + sLineBreak +
-    '  1. Explizite Typumwandlung verwenden: TargetType(Value)' + sLineBreak +
-    '  2. Pruefen ob ein Zeiger dereferenziert werden muss.' + sLineBreak +
-    '  3. Overloaded-Operator oder Konvertierungsfunktion verwenden.');
+    'Incompatible types - target and source type do not match.' + sLineBreak +
+    'Solutions:' + sLineBreak +
+    '  1. Use an explicit typecast: TargetType(Value)' + sLineBreak +
+    '  2. Check whether a pointer must be dereferenced.' + sLineBreak +
+    '  3. Use an overloaded operator or a conversion function.');
 
   GHints.Add('E2555',
-    'Lokale Funktion/Prozedur kann nicht in einer anonymen Methode erfasst werden.' + sLineBreak +
-    'Loesung: Logik direkt in die anonyme Methode inline schreiben.' + sLineBreak +
-    'Lokale Variablen (Integer, string, etc.) koennen erfasst werden - lokale' + sLineBreak +
-    'Unterprogramme jedoch nicht. Alternativ als Klassenmethode auslagern.');
+    'Local function/procedure cannot be captured in an anonymous method.' + sLineBreak +
+    'Solution: write the logic inline in the anonymous method.' + sLineBreak +
+    'Local variables (Integer, string, etc.) can be captured - local' + sLineBreak +
+    'routines cannot. Alternatively move it to a class method.');
 end;
 
 { --------------------------------------------------------------------------- }
