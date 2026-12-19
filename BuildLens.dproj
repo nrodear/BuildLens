@@ -111,6 +111,7 @@
         <DCCReference Include="BuildLensParser.pas"/>
         <DCCReference Include="BuildLensHints.pas"/>
         <DCCReference Include="BuildLensCapture.pas"/>
+        <DCCReference Include="BuildLensTheme.pas"/>
         <DCCReference Include="BuildLensFrame.pas">
             <Form>BuildLensFrame</Form>
             <DesignClass>TFrame</DesignClass>

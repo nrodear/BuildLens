@@ -34,6 +34,7 @@ contains
   BuildLensParser  in 'BuildLensParser.pas',
   BuildLensHints   in 'BuildLensHints.pas',
   BuildLensCapture in 'BuildLensCapture.pas',
+  BuildLensTheme   in 'BuildLensTheme.pas',
   BuildLensFrame   in 'BuildLensFrame.pas'  {BuildLensFrame: TFrame},
   BuildLensIDEWin  in 'BuildLensIDEWin.pas',
   BuildLensReg     in 'BuildLensReg.pas';

@@ -52,7 +52,7 @@ Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
      leeres Ergebnis statt eines alten Logs.
    - Diagnose: liegt `%TEMP%\DelphiBuildBridge\debug.on`, protokolliert das
      Plugin nach `debug.log` daneben (`debug.nortti` erzwingt zum Testen die
-     2. Wahl).
+     2. Wahl); mehr unter [Diagnose](#diagnose).
 3. **Auswertung** – parst die `dcc32/dcc64`-Ausgabe (deutsche und englische IDE,
    msbuild-Logs) und erzeugt den Statistik-Report.
 4. **Anzeige** – ist das Toolfenster offen, zeigt es nach jedem Build
@@ -71,7 +71,8 @@ Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
 | `BuildLensCapture.pas` | Build-Log aus dem Meldungsfenster lesen (Notifier, Hilfsfenster, RTTI, Zwischenablage als Rückfall) + VS-Code-Bridge |
 | `BuildLensParser.pas` | Parser der Compiler-Ausgabe + Statistik-Report |
 | `BuildLensHints.pas` | Behebungsvorschläge zu Compiler-Codes (W…/H…/E…) |
-| `BuildLensFrame.pas/.dfm` | UI (Toolbar, Tabs, Listen) |
+| `BuildLensFrame.pas/.dfm` | UI (Toolbar, Tabs, Listen), Wahl des Designs |
+| `BuildLensTheme.pas` | Farbpalette je Design und die selbst gezeichneten Steuerelemente (Knöpfe, Häkchen, Auswahl- und Textfelder, Listen mit Spaltenköpfen, Reiterleiste, Beschriftungen) |
 
 ---
 
@@ -112,17 +113,19 @@ Fenster öffnen über **Ansicht › BuildLens** (dockbar, frei platzierbar).
 | Log öffnen… | Log-Datei manuell auswählen |
 | Zuletzt geöffnet ▼ | Popup mit den zuletzt geöffneten Dateien |
 | Leeren | Ansicht zurücksetzen |
+| Design | **System** (Standard, wie das IDE-Design), **Hell** oder **Dunkel**; die letzte Wahl steht in `%APPDATA%\BuildLens\settings.ini` (`[Darstellung] Design=…`). Jedes Design färbt das ganze Fenster – siehe [Design](#design) |
 
 Gebaut wird wie gewohnt in der IDE (Projekt › Erzeugen/Compilieren, Umschalt+F9 …);
 das Fenster aktualisiert sich danach selbst. Die Statuszeile (rot, links) nennt,
-warum ggf. nur der Rückfall griff; rechts stehen die Zählungen.
+warum ggf. nur der Rückfall griff; rechts stehen die Zählungen. Der Name des
+geladenen Logs steht rechts in der Reiterleiste.
 
 **Tabs**
 
 | Tab | Inhalt |
 |---|---|
-| Übersicht | vier Balkendiagramme (2×2, skalieren mit dem Fenster): Meldungen nach Art (Fehler rot, Warnungen gelb, Hinweise grün), Top 10 Meldungscodes, Top 10 Dateien, Top 10 veraltete Symbole (W1000/W1006); Farben je für helles und dunkles IDE-Design. Jede Zeile ist anklickbar (siehe [Filtern](#filtern)) |
-| Code | Meldungen mit kombinierbarem Filter (Art, Code, Datei, Text); zeigt Trefferliste, Rohzeile und – wenn alle Treffer denselben Code haben – den Behebungsvorschlag |
+| Übersicht | fünf Balkendiagramme (skalieren mit dem Fenster; breit angedockt 3 + 2 nebeneinander, sonst 2 + 2 + 1): Meldungen nach Art (Fehler rot, Warnungen gelb, Hinweise grün), Top 10 Meldungscodes, Top 10 Dateien (alle Meldungen), Top 10 Dateien mit Fehlern, Top 10 veraltete Symbole (W1000/W1006); Farben je für helles und dunkles Design. Reicht die Höhe nicht, zeigt ein Diagramm nur die ersten Einträge (rechts im Titel dann z. B. „6 von 10“). Jede Zeile ist anklickbar (siehe [Filtern](#filtern)) |
+| Code | Meldungen mit kombinierbarem Filter (Art, Code, Datei, Text); zeigt Trefferliste, Rohzeile und – wenn alle Treffer denselben Code haben – den Behebungsvorschlag. Ein Klick auf dessen Kopfzeile (▾/▸ *Behebungsvorschlag zu …*) klappt ihn ein oder aus; ausgeklappt nimmt er höchstens ein Drittel des Platzes, den er sich mit der Trefferliste teilt (2 bis 6 Zeilen, längerer Text rollt) |
 | Statistik | Aufbereiteter Report (Projekt, Konfiguration, Bauzeit, Zählungen, Top-Listen) |
 | Fehlercodes | Liste aller Codes mit Typ, Anzahl und Beschreibung; Doppelklick filtert im Reiter *Code* nach dem Code |
 | Rohlog | unverändertes Log |
@@ -137,6 +140,7 @@ steht dann auf „alle Meldungen“.
 | Übersicht | Klick auf Fehler / Warnungen / Hinweise | Reiter *Code*, nur diese Art |
 | Übersicht | Klick auf einen Meldungscode | Reiter *Code*, nur dieser Code |
 | Übersicht | Klick auf eine Datei | Reiter *Code*, nur Meldungen dieser Datei |
+| Übersicht | Klick auf eine Datei unter *Dateien mit Fehlern* | Reiter *Code*, nur die Fehler dieser Datei |
 | Übersicht | Klick auf ein veraltetes Symbol | Reiter *Code*, Warnungen, die das Symbol nennen |
 | Übersicht | **Strg**+Klick | zum aktuellen Filter hinzu: Art als weitere Art (ODER), sonst als weitere Bedingung (UND) |
 | Fehlercodes | Doppelklick (Strg: hinzu) | wie Klick auf einen Meldungscode |
@@ -145,14 +149,62 @@ steht dann auf „alle Meldungen“.
 
 Im Reiter *Code* selbst: **Code** und **Datei** (Auswahl filtert sofort,
 Getipptes mit Enter oder *Filtern*; Masken mit `*` und `?`, z. B. `W10*`,
-`u*.pas`), **Text** (Meldungstext enthält …), Häkchen **Fehler / Warnungen /
-Hinweise**. Alle Teile gelten zusammen. **Rückgängig** stellt den vorigen
+`u*.pas`), **Text** (unscharfe Suche, siehe unten), Häkchen **Fehler / Warnungen /
+Hinweise**. Alle Teile gelten zusammen.
+
+**Text** sucht über die Spalten Code, Dateiname, Zeile und Meldung, ohne
+Groß-/Kleinschreibung. Mehrere Wörter (durch Leerzeichen getrennt) müssen alle
+treffen, z. B. `printer 353`. Ein Wort trifft
+
+- als Teiltext irgendwo (`W10`, `353`, `veraltet`),
+- als Kürzel, dessen Zeichen in einem Wort dicht hintereinander stehen
+  (`umf` → `uMainForm`, `invprt` → `uInvoicePrinter`),
+- ab 4 Zeichen auch mit einem Tippfehler (ein Zeichen falsch, zu viel, zu
+  wenig oder zwei vertauscht), im ganzen Wort oder am Wortanfang
+  (`veraltte` → `veraltet`, `Rollbak` → `Rollback`).
+
+**Rückgängig** stellt den vorigen
 Filter wieder her (bis zu 50 Schritte), **Filter aufheben** zeigt wieder alle
 Meldungen. Die Sortierung der Trefferliste (Klick auf die Spaltenköpfe) bleibt
 beim Filterwechsel erhalten.
 
 Die zuletzt geöffneten Dateien werden in
-`%APPDATA%\BuildLens\recent.ini` gespeichert.
+`%APPDATA%\BuildLens\recent.ini` gespeichert, das gewählte Design und der
+Zustand des Behebungsvorschlags in `%APPDATA%\BuildLens\settings.ini`
+(`[Darstellung]`: `Design=System|Hell|Dunkel`, `HintCollapsed=0|1`).
+
+### Design
+
+BuildLens zeichnet seine Oberfläche selbst, damit alle Teile zusammenpassen:
+Knöpfe (flach, mit Hervorhebung unter der Maus; die Hauptaktion in der
+Akzentfarbe), Reiterleiste (aktiver Reiter mit Akzentstrich), Häkchen, Auswahl-
+und Textfelder, Listen (Spaltenköpfe mit Sortierpfeil, abwechselnd getönte
+Zeilen, Art der Meldung als farbige Marke), Leisten, Statuszeile und die Karten
+der Übersicht. Der Stil der IDE wird für diese Teile abgeschaltet.
+
+Die Form folgt der IDE: alles ist eckig – rechte Winkel, Rahmen von einem
+Punkt, flache Flächen, keine abgerundeten Ecken. Die Farben sind blass
+(Pastell): Akzent, Balken, Marken, Markierung und der Behebungsvorschlag sind
+nur getönt; lesbar bleibt es über die Schrift (dunkel auf hellem, hell auf
+dunklem Grund).
+
+| Design | Farben |
+|---|---|
+| System | aus dem IDE-Design abgeleitet (Fenster-, Flächen- und Schriftfarbe der IDE); folgt einem Wechsel des IDE-Designs sofort |
+| Hell | feste helle Palette, unabhängig von der IDE |
+| Dunkel | feste dunkle Palette, unabhängig von der IDE |
+
+Text hat in jedem Design mindestens den Kontrast 4,5 : 1 zum Untergrund. Die
+Balken der Übersicht sind bewusst blasser; ihre Zahl steht in Textfarbe
+daneben.
+
+Nicht von BuildLens gezeichnet (Farben von Windows bzw. der IDE): die Menüs
+(*Zuletzt geöffnet*, Rechtsklick in der Trefferliste), der Dateidialog,
+Hinweisfähnchen, Titel und Rahmen des Toolfensters, die Markierung in der
+aufgeklappten Auswahlliste und markierter Text in Eingabefeldern (Systemfarbe;
+ohne Fokus ist dort nichts markiert). Die Rollbalken
+bleiben die von Windows; sie werden nur zwischen hell und dunkel umgeschaltet
+(dunkel ab Windows 10 1809).
 
 ---
 
@@ -191,6 +243,36 @@ Nach jedem Build schreibt das Plugin in `%TEMP%\DelphiBuildBridge`:
 `build.status` wird **zuletzt** geschrieben — sein Erscheinen signalisiert dem
 VS-Code-Task „Build fertig". Die Bridge ist bewusst fehlertolerant und stört den
 Build niemals.
+
+---
+
+## Diagnose
+
+Schalter sind Dateien in `%TEMP%\DelphiBuildBridge` (der Inhalt ist egal).
+`debug.on` und `debug.nortti` wirken sofort, `debug.showwin` wird beim Öffnen
+des Fensters gelesen.
+
+| Datei | Wirkung |
+|---|---|
+| `debug.on` | Protokoll nach `debug.log` im selben Verzeichnis (u. a. jede Anwendung eines Designs mit den Grundfarben) |
+| `debug.nortti` | erzwingt beim Lesen des Meldungsfensters die 2. Wahl |
+| `debug.showwin` | Fernsteuerung für Tests der Oberfläche: das Fenster liest alle 300 ms `debug.cmd` und löscht die Datei nach dem Ausführen |
+
+`debug.cmd` enthält je Zeile einen Befehl `name=wert`:
+
+| Befehl | Wirkung |
+|---|---|
+| `theme=System\|Hell\|Dunkel` | Design umschalten, ohne es zu speichern |
+| `tab=0..4` | Reiter wählen (0 = Übersicht) |
+| `load=<Datei>` | Log-Datei laden |
+| `code=<Code>` | Reiter *Code*, nach dem Code gefiltert (leer: alle) |
+| `select=<n>` | Zeile n der Trefferliste markieren |
+| `hot=<Name>` / `cold=<Name>` | Maus über die Komponente / wieder weg (z. B. `btnFilter`) |
+| `drop=<Name>` | Auswahlfeld aufklappen (z. B. `cmbCode`) |
+| `hint=0\|1` | Behebungsvorschlag aus- bzw. einklappen, ohne es zu speichern |
+| `sysbase=<Fenster>,<Fläche>,<Schrift>` | Grundfarben für *System* als `RRGGBB` vorgeben, um ein anderes IDE-Design nachzustellen; leer: wieder die der IDE |
+
+Ohne `debug.showwin` läuft kein Zeitgeber, und `debug.cmd` wird nicht gelesen.
 
 ---
 

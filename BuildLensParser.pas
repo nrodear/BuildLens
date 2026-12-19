@@ -62,7 +62,7 @@ type
   end;
 
   { Wonach TBuildStats.TopCounts zaehlt. }
-  TCountKey = (ckCode, ckFile, ckDeprecated);
+  TCountKey = (ckCode, ckFile, ckErrorFile, ckDeprecated);
   TCountPair = TPair<string, Integer>;
 
   TBuildStats = class
@@ -94,7 +94,8 @@ type
     procedure ParseLines(ALines: TStrings);
 
     function FormatReport: string;
-    { Die ATop haeufigsten Codes / Dateien / veralteten Symbole, absteigend
+    { Die ATop haeufigsten Codes / Dateien (alle Meldungen bzw. nur Fehler) /
+      veralteten Symbole, absteigend
       nach Anzahl (bei Gleichstand alphabetisch). Meldungen ohne Datei bzw.
       ohne Symbol zaehlen dort nicht. }
     function TopCounts(AKey: TCountKey; ATop: Integer): TArray<TCountPair>;
@@ -512,6 +513,7 @@ begin
       case AKey of
         ckCode:       Key := Msg.Code;
         ckFile:       Key := Msg.FileName;
+        ckErrorFile:  if Msg.Kind = mkFehler then Key := Msg.FileName else Key := '';
       else
         Key := DeprecatedSymbol(Msg);
       end;

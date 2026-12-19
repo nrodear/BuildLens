@@ -8,13 +8,20 @@ object BuildLensFrame: TBuildLensFrame
     Left = 0
     Top = 0
     Width = 800
-    Height = 33
+    Height = 44
     Align = alTop
     BevelOuter = bvNone
     TabOrder = 0
+    object lblTheme: TLabel
+      Left = 512
+      Top = 14
+      Width = 39
+      Height = 15
+      Caption = 'Design:'
+    end
     object lblInfo: TLabel
-      Left = 510
-      Top = 9
+      Left = 646
+      Top = 14
       Width = 3
       Height = 15
       Font.Charset = DEFAULT_CHARSET
@@ -26,46 +33,62 @@ object BuildLensFrame: TBuildLensFrame
     end
     object btnFromIDE: TButton
       Left = 8
-      Top = 5
+      Top = 9
       Width = 140
-      Height = 23
+      Height = 26
       Caption = 'Aus IDE-Meldungen'
       TabOrder = 0
       OnClick = btnFromIDEClick
     end
     object btnOpen: TButton
       Left = 156
-      Top = 5
+      Top = 9
       Width = 110
-      Height = 23
+      Height = 26
       Caption = 'Log '#246'ffnen...'
       TabOrder = 1
       OnClick = btnOpenClick
     end
     object btnRecent: TButton
       Left = 274
-      Top = 5
+      Top = 9
       Width = 140
-      Height = 23
+      Height = 26
       Caption = 'Zuletzt ge'#246'ffnet '#9660
       TabOrder = 2
       OnClick = btnRecentClick
     end
     object btnClear: TButton
       Left = 422
-      Top = 5
+      Top = 9
       Width = 80
-      Height = 23
+      Height = 26
       Caption = 'Leeren'
       TabOrder = 3
       OnClick = btnClearClick
     end
+    object cmbTheme: TComboBox
+      Left = 556
+      Top = 10
+      Width = 80
+      Height = 23
+      Hint = 'Design des Fensters (System = wie die IDE)'
+      Style = csDropDownList
+      ParentShowHint = False
+      ShowHint = True
+      TabOrder = 4
+      OnSelect = cmbThemeSelect
+      Items.Strings = (
+        'System'
+        'Hell'
+        'Dunkel')
+    end
   end
   object pgcMain: TPageControl
     Left = 0
-    Top = 33
+    Top = 44
     Width = 800
-    Height = 465
+    Height = 450
     ActivePage = tsUebersicht
     Align = alClient
     TabOrder = 1
@@ -94,40 +117,40 @@ object BuildLensFrame: TBuildLensFrame
         Left = 0
         Top = 0
         Width = 792
-        Height = 62
+        Height = 72
         Align = alTop
         BevelOuter = bvNone
         TabOrder = 0
         object lblCodeFilter: TLabel
           Left = 8
-          Top = 9
+          Top = 13
           Width = 31
           Height = 15
           Caption = 'Code:'
         end
         object lblCodeCount: TLabel
-          Left = 540
-          Top = 38
+          Left = 512
+          Top = 45
           Width = 3
           Height = 15
         end
         object lblFileFilter: TLabel
           Left = 146
-          Top = 9
+          Top = 13
           Width = 30
           Height = 15
           Caption = 'Datei:'
         end
         object lblTextFilter: TLabel
           Left = 364
-          Top = 9
+          Top = 13
           Width = 24
           Height = 15
           Caption = 'Text:'
         end
         object cmbCode: TComboBox
           Left = 44
-          Top = 5
+          Top = 9
           Width = 92
           Height = 23
           Hint = 'Code, auch als Maske (z. B. W10*)'
@@ -139,7 +162,7 @@ object BuildLensFrame: TBuildLensFrame
         end
         object cmbFile: TComboBox
           Left = 182
-          Top = 5
+          Top = 9
           Width = 172
           Height = 23
           Hint = 'Dateiname, auch als Maske (z. B. u*.pas)'
@@ -151,21 +174,24 @@ object BuildLensFrame: TBuildLensFrame
         end
         object edtText: TEdit
           Left = 394
-          Top = 5
+          Top = 9
           Width = 180
           Height = 23
-          Hint = 'Meldungstext enth'#228'lt ... (Enter filtert)'
+          Hint =
+            'Sucht in Code, Datei, Zeile und Meldung - unscharf (z. B. umf f' +
+            #252'r uMainForm, ein Tippfehler erlaubt); mehrere W'#246'rter: alle' +
+            ' m'#252'ssen treffen. Enter filtert.'
           ParentShowHint = False
           ShowHint = True
           TabOrder = 2
-          TextHint = 'Meldungstext enth'#228'lt ...'
+          TextHint = 'Suche: Code, Datei, Zeile, Meldung ...'
           OnKeyPress = FilterKeyPress
         end
         object chkFehler: TCheckBox
           Left = 8
-          Top = 37
+          Top = 42
           Width = 60
-          Height = 17
+          Height = 20
           Caption = 'Fehler'
           Checked = True
           State = cbChecked
@@ -173,10 +199,10 @@ object BuildLensFrame: TBuildLensFrame
           OnClick = chkKindClick
         end
         object chkWarnung: TCheckBox
-          Left = 72
-          Top = 37
-          Width = 84
-          Height = 17
+          Left = 70
+          Top = 42
+          Width = 88
+          Height = 20
           Caption = 'Warnungen'
           Checked = True
           State = cbChecked
@@ -185,9 +211,9 @@ object BuildLensFrame: TBuildLensFrame
         end
         object chkHinweis: TCheckBox
           Left = 160
-          Top = 37
-          Width = 74
-          Height = 17
+          Top = 42
+          Width = 76
+          Height = 20
           Caption = 'Hinweise'
           Checked = True
           State = cbChecked
@@ -195,29 +221,29 @@ object BuildLensFrame: TBuildLensFrame
           OnClick = chkKindClick
         end
         object btnFilter: TButton
-          Left = 244
-          Top = 34
-          Width = 70
-          Height = 23
+          Left = 238
+          Top = 40
+          Width = 66
+          Height = 24
           Caption = 'Filtern'
           TabOrder = 6
           OnClick = btnFilterClick
         end
         object btnUndoFilter: TButton
-          Left = 320
-          Top = 34
-          Width = 90
-          Height = 23
+          Left = 310
+          Top = 40
+          Width = 84
+          Height = 24
           Caption = 'R'#252'ckg'#228'ngig'
           Enabled = False
           TabOrder = 7
           OnClick = btnUndoFilterClick
         end
         object btnResetFilter: TButton
-          Left = 416
-          Top = 34
-          Width = 110
-          Height = 23
+          Left = 400
+          Top = 40
+          Width = 102
+          Height = 24
           Caption = 'Filter aufheben'
           Enabled = False
           TabOrder = 8
@@ -226,15 +252,15 @@ object BuildLensFrame: TBuildLensFrame
       end
       object pnlHint: TPanel
         Left = 0
-        Top = 62
+        Top = 72
         Width = 792
-        Height = 110
+        Height = 118
         Align = alTop
         BevelOuter = bvNone
         TabOrder = 3
         object lblHintTitle: TLabel
-          Left = 4
-          Top = 4
+          Left = 10
+          Top = 5
           Width = 118
           Height = 15
           Caption = 'Behebungsvorschlag:'
@@ -247,20 +273,24 @@ object BuildLensFrame: TBuildLensFrame
         end
         object memoHint: TMemo
           Left = 0
-          Top = 22
+          Top = 24
           Width = 792
-          Height = 88
-          Align = alBottom
+          Height = 90
+          AlignWithMargins = True
+          Margins.Left = 10
+          Margins.Top = 24
+          Margins.Right = 0
+          Margins.Bottom = 4
+          Align = alClient
           BorderStyle = bsNone
           Color = clInfoBk
           Font.Charset = DEFAULT_CHARSET
           Font.Color = clWindowText
-          Font.Height = -11
+          Font.Height = -12
           Font.Name = 'Segoe UI'
           Font.Style = []
           ParentFont = False
           ReadOnly = True
-          ScrollBars = ssVertical
           TabOrder = 0
         end
       end
@@ -268,7 +298,7 @@ object BuildLensFrame: TBuildLensFrame
         Left = 0
         Top = 368
         Width = 792
-        Height = 40
+        Height = 44
         Align = alBottom
         BevelOuter = bvNone
         Color = clInfoBk
@@ -278,14 +308,19 @@ object BuildLensFrame: TBuildLensFrame
           Left = 0
           Top = 0
           Width = 792
-          Height = 40
+          Height = 44
+          AlignWithMargins = True
+          Margins.Left = 10
+          Margins.Top = 4
+          Margins.Right = 0
+          Margins.Bottom = 2
           Align = alClient
           BorderStyle = bsNone
           Color = clInfoBk
           Font.Charset = DEFAULT_CHARSET
           Font.Color = clWindowText
-          Font.Height = -11
-          Font.Name = 'Courier New'
+          Font.Height = -13
+          Font.Name = 'Consolas'
           Font.Style = []
           ParentFont = False
           ReadOnly = True
@@ -298,28 +333,30 @@ object BuildLensFrame: TBuildLensFrame
         Width = 792
         Height = 196
         Align = alClient
+        BorderStyle = bsNone
+        HideSelection = False
         Columns = <
           item
             Caption = 'Kategorie'
-            Width = 70
+            Width = 96
           end
           item
             Caption = 'Code'
-            Width = 60
+            Width = 72
           end
           item
             Caption = 'Dateiname'
-            Width = 180
+            Width = 200
           end
           item
             Alignment = taRightJustify
             Caption = 'Zeile'
+            Width = 60
           end
           item
             Caption = 'Meldung'
-            Width = 340
+            Width = 560
           end>
-        GridLines = True
         ReadOnly = True
         RowSelect = True
         PopupMenu = mnuResult
@@ -339,11 +376,17 @@ object BuildLensFrame: TBuildLensFrame
         Top = 0
         Width = 792
         Height = 435
+        AlignWithMargins = True
+        Margins.Left = 10
+        Margins.Top = 8
+        Margins.Right = 0
+        Margins.Bottom = 0
         Align = alClient
+        BorderStyle = bsNone
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
-        Font.Height = -12
-        Font.Name = 'Courier New'
+        Font.Height = -13
+        Font.Name = 'Consolas'
         Font.Style = []
         ParentFont = False
         ReadOnly = True
@@ -361,25 +404,26 @@ object BuildLensFrame: TBuildLensFrame
         Width = 792
         Height = 408
         Align = alClient
+        BorderStyle = bsNone
+        HideSelection = False
         Columns = <
           item
             Caption = 'Code'
-            Width = 65
+            Width = 78
           end
           item
             Caption = 'Typ'
-            Width = 70
+            Width = 96
           end
           item
             Alignment = taRightJustify
             Caption = 'Anzahl'
-            Width = 60
+            Width = 72
           end
           item
             Caption = 'Beschreibung'
-            Width = 570
+            Width = 620
           end>
-        GridLines = True
         ReadOnly = True
         RowSelect = True
         TabOrder = 0
@@ -399,11 +443,17 @@ object BuildLensFrame: TBuildLensFrame
         Top = 0
         Width = 792
         Height = 435
+        AlignWithMargins = True
+        Margins.Left = 10
+        Margins.Top = 8
+        Margins.Right = 0
+        Margins.Bottom = 0
         Align = alClient
+        BorderStyle = bsNone
         Font.Charset = DEFAULT_CHARSET
         Font.Color = clWindowText
-        Font.Height = -12
-        Font.Name = 'Courier New'
+        Font.Height = -13
+        Font.Name = 'Consolas'
         Font.Style = []
         ParentFont = False
         ReadOnly = True
@@ -415,9 +465,9 @@ object BuildLensFrame: TBuildLensFrame
   end
   object pnlStatus: TPanel
     Left = 0
-    Top = 498
+    Top = 494
     Width = 800
-    Height = 22
+    Height = 26
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 2
@@ -425,8 +475,8 @@ object BuildLensFrame: TBuildLensFrame
       800
       22)
     object lblStatus: TLabel
-      Left = 4
-      Top = 4
+      Left = 10
+      Top = 6
       Width = 3
       Height = 15
       Font.Charset = DEFAULT_CHARSET
@@ -438,7 +488,7 @@ object BuildLensFrame: TBuildLensFrame
     end
     object lblErrorSummary: TLabel
       Left = 520
-      Top = 4
+      Top = 6
       Width = 3
       Height = 15
       Anchors = [akTop, akRight]
