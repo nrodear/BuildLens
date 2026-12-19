@@ -1,10 +1,10 @@
 unit BuildLensReg;
 
 {
-  Delphi-Package-Registrierung.
+  Delphi package registration.
 
-  Fuegt unter "Ansicht" (View) den Menuepunkt "BuildLens" ein.
-  Ein Klick darauf oeffnet das dockbare IDE-Toolfenster.
+  Adds the menu item "BuildLens" under "View" ("Ansicht" in the German IDE).
+  Clicking it opens the dockable IDE tool window.
 }
 
 interface
@@ -28,7 +28,7 @@ type
 
 procedure TBuildLensMenuAction.OnMenuClick(Sender: TObject);
 begin
-  { Klick-Handler: eine Ausnahme darf nie in die IDE durchschlagen. }
+  { Click handler: an exception must never propagate into the IDE. }
   try
     ShowBuildLensWindow;
   except
@@ -59,7 +59,7 @@ begin
   MainMenu := NTASvc.MainMenu;
   ViewMenu := nil;
 
-  { "Ansicht"- bzw. "View"-Menue suchen (unabhaengig von Sprachversion) }
+  { Find the "View" / "Ansicht" menu (independent of the IDE language) }
   for I := 0 to MainMenu.Items.Count - 1 do
   begin
     Caption := StringReplace(MainMenu.Items[I].Caption, '&', '', [rfReplaceAll]);
@@ -82,8 +82,8 @@ begin
   ViewMenu.Add(Item);
   GMenuItem := Item;
 
-  { Nur zum Testen: liegt %TEMP%\DelphiBuildBridge\debug.showwin, geht das
-    Fenster nach dem Laden des Packages von selbst auf. }
+  { Testing only: if %TEMP%\DelphiBuildBridge\debug.showwin exists, the
+    window opens by itself after the package has loaded. }
   if FileExists(TPath.Combine(TPath.GetTempPath, 'DelphiBuildBridge\debug.showwin')) then
     TThread.ForceQueue(nil,
       procedure
@@ -107,7 +107,7 @@ finalization
       if Assigned(GMenuItem.Parent) then
         GMenuItem.Parent.Remove(GMenuItem);
     except
-      { IDE kann beim Shutdown bereits teilweise freigegeben sein }
+      { The IDE may already be partially freed during shutdown }
     end;
     FreeAndNil(GMenuItem);
   end;

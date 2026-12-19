@@ -1,25 +1,25 @@
 unit BuildLensTheme;
 
 {
-  Design von BuildLens.
+  BuildLens theming.
 
-  - TLensPalette: alle Farben eines Designs, abgeleitet aus drei
-    Grundfarben (Fenster, Leiste, Schrift) - fest fuer Hell/Dunkel oder aus
-    dem IDE-Design fuer "System".
-  - Zeichenhilfen: Rundungen und Linien mit GDI+ (geglaettet), Text mit GDI.
-  - Selbst gezeichnete Fassungen der Standard-Steuerelemente.
-    BuildLensFrame leitet davon gleichnamige Klassen ab
-    (TButton = class(TLensButton) usw.), damit das Formular (.dfm) die
-    Standardnamen behaelt und im Designer der IDE oeffnet.
+  - TLensPalette: all colours of a theme, derived from three base colours
+    (window, bar, text) - fixed for Light/Dark or taken from the IDE theme
+    for "System".
+  - Drawing helpers: rounded shapes and lines with GDI+ (anti-aliased),
+    text with GDI.
+  - Self-drawn versions of the standard controls.
+    BuildLensFrame derives classes of the same name from them
+    (TButton = class(TLensButton) etc.), so that the form (.dfm) keeps the
+    standard names and opens in the IDE designer.
 
-  Warum selbst zeichnen: die IDE faerbt die Steuerelemente eines Plugins
-  ueber ihre Stil-Haken (Vcl.Controls.CustomStyleHandleMessage) nur zum
-  Teil und nur in ihrem eigenen Design. csOverrideStylePaint nimmt ein
-  Steuerelement aus diesen Haken heraus; danach zeichnet Windows - oder,
-  wie hier, das Steuerelement selbst.
+  Why draw ourselves: the IDE colours a plugin's controls through its style
+  hooks (Vcl.Controls.CustomStyleHandleMessage) only partially and only in
+  its own theme. csOverrideStylePaint takes a control out of these hooks;
+  after that Windows draws it - or, as here, the control itself.
 
-  Alle Einstiege aus der Nachrichtenschleife (Zeichnen, Maus) fangen ihre
-  Ausnahmen - eine entwischte Ausnahme risse die IDE mit.
+  All entry points from the message loop (painting, mouse) catch their
+  exceptions - an escaped exception would take the IDE down with it.
 }
 
 interface
@@ -30,46 +30,46 @@ uses
   Vcl.Graphics, Vcl.Controls, Vcl.StdCtrls, Vcl.ComCtrls;
 
 const
-  { privat: TLensListView stellt seine Zeilenhoehe nach }
+  { private: TLensListView adjusts its row height }
   LM_FIXROWS = WM_APP + $1B7;
 
 type
-  { Rolle einer Meldungsfarbe (Balken, Marken). }
+  { Role of a message colour (bars, badges). }
   TBarRole = (brError, brWarning, brHint, brNeutral);
 
-  { Alle Farben eines Designs. }
+  { All colours of a theme. }
   TLensPalette = record
     Dark:       Boolean;
-    Window:     TColor;   { Listen, Textfelder, Uebersicht }
+    Window:     TColor;   { lists, edits, overview }
     WindowText: TColor;
-    Panel:      TColor;   { Leisten, Statuszeile }
+    Panel:      TColor;   { bars, status line }
     PanelText:  TColor;
-    Card:       TColor;   { Karten der Uebersicht, Spaltenkoepfe }
-    Border:     TColor;   { Trennlinien, Rahmen }
-    Muted:      TColor;   { Nebentext (>= 4.5:1 auf Window, Panel und Card) }
-    Accent:     TColor;   { Akzent als Flaeche }
+    Card:       TColor;   { overview cards, column headers }
+    Border:     TColor;   { separator lines, frames }
+    Muted:      TColor;   { secondary text (>= 4.5:1 on Window, Panel and Card) }
+    Accent:     TColor;   { accent as a fill }
     AccentHot:  TColor;
     AccentDown: TColor;
-    AccentText: TColor;   { Schrift auf der Akzentflaeche }
-    AccentInk:  TColor;   { Akzent als Schrift auf Panel und Window (>= 4.5:1) }
-    AccentLine: TColor;   { Akzent als Linie: Fokusrahmen, Reiterstrich, Auswahl }
-    Face:       TColor;   { Knopfflaeche }
+    AccentText: TColor;   { text on the accent fill }
+    AccentInk:  TColor;   { accent as text on Panel and Window (>= 4.5:1) }
+    AccentLine: TColor;   { accent as a line: focus rectangle, tab underline, selection }
+    Face:       TColor;   { button surface }
     Hover:      TColor;
     Pressed:    TColor;
-    RowAlt:     TColor;   { jede zweite Listenzeile }
-    RowHot:     TColor;   { Zeile unter der Maus }
-    RowSel:     TColor;   { markierte Zeile }
-    Info:       TColor;   { Behebungsvorschlag, Rohzeile }
+    RowAlt:     TColor;   { every other list row }
+    RowHot:     TColor;   { row under the mouse }
+    RowSel:     TColor;   { selected row }
+    Info:       TColor;   { fix suggestion, raw line }
     InfoText:   TColor;
-    ErrorText:  TColor;   { Statuszeile }
+    ErrorText:  TColor;   { status line }
     Role:       array[TBarRole] of TColor;
   end;
   PLensPalette = ^TLensPalette;
 
-  { Farbe der Marke zu einem Zellentext (z. B. 'Error'); False = keine. }
+  { Colour of the badge for a cell text (e.g. 'Error'); False = none. }
   TLensBadgeEvent = function(const AText: string; out AColor: TColor): Boolean of object;
 
-  { Flacher Knopf. Primary: gefuellt in der Akzentfarbe. }
+  { Flat button. Primary: filled in the accent colour. }
   TLensButton = class(Vcl.StdCtrls.TButton)
   private
     FPalette: PLensPalette;
@@ -91,7 +91,7 @@ type
     property Primary: Boolean read FPrimary write SetPrimary;
   end;
 
-  { Haekchen mit eigenem Kaestchen. }
+  { Check box with its own box. }
   TLensCheckBox = class(Vcl.StdCtrls.TCheckBox)
   private
     FPalette: PLensPalette;
@@ -110,7 +110,7 @@ type
     constructor Create(AOwner: TComponent); override;
   end;
 
-  { Auswahlfeld: Rahmen, Flaeche und Pfeil selbst gezeichnet. }
+  { Combo box: frame, fill and arrow drawn by itself. }
   TLensComboBox = class(Vcl.StdCtrls.TComboBox)
   private
     FPalette: PLensPalette;
@@ -129,7 +129,7 @@ type
     constructor Create(AOwner: TComponent); override;
   end;
 
-  { Textfeld mit eigenem Rahmen (Akzent bei Fokus). }
+  { Edit with its own frame (accent when focused). }
   TLensEdit = class(Vcl.StdCtrls.TEdit)
   private
     FPalette: PLensPalette;
@@ -144,15 +144,15 @@ type
     constructor Create(AOwner: TComponent); override;
   end;
 
-  { Beschriftung: Text immer in Font.Color. Die VCL zeichnet ihn sonst ueber
-    den Stil der IDE in dessen Schriftfarbe (weiss im dunklen IDE-Design,
-    auch auf hellem Grund). }
+  { Label: text always in Font.Color. Otherwise the VCL draws it through
+    the IDE style in its text colour (white in the dark IDE theme, even
+    on a light background). }
   TLensLabel = class(Vcl.StdCtrls.TLabel)
   protected
     procedure DoDrawText(var Rect: TRect; Flags: Longint); override;
   end;
 
-  { Mehrzeiliges Textfeld; Rollbalken passend zum Design. }
+  { Multi-line edit; scroll bars matching the theme. }
   TLensMemo = class(Vcl.StdCtrls.TMemo)
   private
     FPalette: PLensPalette;
@@ -163,20 +163,20 @@ type
     constructor Create(AOwner: TComponent); override;
   end;
 
-  { Liste (Bericht): Zeilen und Spaltenkoepfe selbst gezeichnet -
-    abwechselnde Zeilenfarben, Markierung in der Akzentfarbe, Marke fuer
-    die Meldungsart, Sortierpfeil im Kopf. }
+  { List (report): rows and column headers drawn by itself -
+    alternating row colours, selection in the accent colour, badge for
+    the message kind, sort arrow in the header. }
   TLensListView = class(Vcl.ComCtrls.TListView)
   private
     FPalette:       PLensPalette;
-    FRowImages:     TImageList;   { nur fuer die Zeilenhoehe }
+    FRowImages:     TImageList;   { only for the row height }
     FHotItem:       Integer;
     FSortColumn:    Integer;
     FSortAscending: Boolean;
     FBadgeColumn:   Integer;
     FOnBadgeColor:  TLensBadgeEvent;
-    FRowFixPosted:  Boolean;      { Nachricht zum Nachstellen der Zeilenhoehe unterwegs }
-    FRowFixStep:    Integer;      { 0 nichts, 1 neu gemessen, 2 Fenster neu erzeugt }
+    FRowFixPosted:  Boolean;      { message to adjust the row height is pending }
+    FRowFixStep:    Integer;      { 0 nothing, 1 re-measured, 2 window recreated }
     function  RowHeight: Integer;
     procedure UpdateRowHeight;
     procedure ApplyNative;
@@ -194,14 +194,14 @@ type
     procedure WndProc(var Message: TMessage); override;
   public
     constructor Create(AOwner: TComponent); override;
-    { Sortierpfeil im Spaltenkopf; ASortColumn = -1: keiner. }
+    { Sort arrow in the column header; ASortColumn = -1: none. }
     procedure SetSortMark(ASortColumn: Integer; AAscending: Boolean);
     property BadgeColumn: Integer read FBadgeColumn write FBadgeColumn;
     property OnBadgeColor: TLensBadgeEvent read FOnBadgeColor write FOnBadgeColor;
   end;
 
-  { Reiterfeld ohne eigene Reiterleiste (die zeichnet TLensTabBar) und
-    ohne Rahmen: die Seiten fuellen die ganze Flaeche. }
+  { Page control without its own tab bar (TLensTabBar draws that) and
+    without a border: the pages fill the whole area. }
   TLensPageControl = class(Vcl.ComCtrls.TPageControl)
   private
     FPalette: PLensPalette;
@@ -221,8 +221,8 @@ type
     constructor Create(AOwner: TComponent); override;
   end;
 
-  { Reiterleiste zu einem Reiterfeld: flach, aktiver Reiter mit
-    Unterstrich in der Akzentfarbe. }
+  { Tab bar for a page control: flat, active tab with an
+    underline in the accent colour. }
   TLensTabBar = class(TCustomControl)
   private
     FPalette: PLensPalette;
@@ -241,27 +241,27 @@ type
   public
     constructor Create(AOwner: TComponent); override;
     property Pages: TPageControl read FPages write FPages;
-    { Nebentext rechts in der Leiste (z. B. Name des gezeigten Logs). }
+    { Secondary text on the right of the bar (e.g. name of the log shown). }
     property InfoText: string read FInfoText write SetInfoText;
   end;
 
-{ Farben }
+{ Colours }
 function RelLuminance(AColor: TColor): Double;
 function ContrastRatio(A, B: TColor): Double;
 function BlendColor(A, B: TColor; AWeightB: Double): TColor;
 function EnsureContrast(AColor, ABack, AToward: TColor; AMin: Double): TColor;
 
-{ Paletten }
+{ Palettes }
 function MakePalette(AWindow, APanel, AText: TColor): TLensPalette;
 function LightPalette: TLensPalette;
 function DarkPalette: TLensPalette;
 
-{ Gibt einem Steuerelement die Palette (nur die Klassen dieser Unit) und
-  laesst es sich neu zeichnen. Nach jedem Designwechsel fuer alle
-  Steuerelemente aufrufen; APalette muss so lange leben wie sie. }
+{ Gives a control the palette (only the classes of this unit) and lets it
+  repaint. Call for all controls after every theme change; APalette must
+  live as long as they do. }
 procedure ApplyLensPalette(AControl: TControl; APalette: PLensPalette);
 
-{ Zeichenhilfen }
+{ Drawing helpers }
 procedure FillSolid(ADC: HDC; const ARect: TRect; AColor: TColor);
 procedure FillBox(ADC: HDC; const ARect: TRect; AFill: TColor;
   ABorder: TColor = clNone);
@@ -278,7 +278,7 @@ uses
 
 const
   BS_TYPE_MASK = $0000000F;
-  ODS_NOFOCUSRECT = $0200;   { fehlt in Winapi.Windows }
+  ODS_NOFOCUSRECT = $0200;   { missing in Winapi.Windows }
   DARK_SCROLL_THEME = 'DarkMode_Explorer';
 
 var
@@ -295,7 +295,7 @@ begin
 end;
 
 { --------------------------------------------------------------------------- }
-{  Farben                                                                      }
+{  Colours                                                                     }
 { --------------------------------------------------------------------------- }
 
 function ChannelLum(AValue: Byte): Double;
@@ -328,7 +328,7 @@ begin
 end;
 
 function BlendColor(A, B: TColor; AWeightB: Double): TColor;
-{ Mischung A -> B; AWeightB = 0 ergibt A, 1 ergibt B. }
+{ Blend A -> B; AWeightB = 0 yields A, 1 yields B. }
 var
   CA, CB: TColorRef;
 begin
@@ -341,7 +341,7 @@ begin
 end;
 
 function EnsureContrast(AColor, ABack, AToward: TColor; AMin: Double): TColor;
-{ Mischt AColor schrittweise zu AToward, bis der Kontrast zu ABack reicht. }
+{ Blends AColor step by step towards AToward until the contrast to ABack is sufficient. }
 var
   Step: Integer;
 begin
@@ -355,24 +355,24 @@ begin
 end;
 
 { --------------------------------------------------------------------------- }
-{  Paletten                                                                    }
+{  Palettes                                                                    }
 { --------------------------------------------------------------------------- }
 
 function MakePalette(AWindow, APanel, AText: TColor): TLensPalette;
-{ Leitet alle Farben aus Fenster-, Leisten- und Schriftfarbe ab. Hell oder
-  dunkel entscheidet die Helligkeit der Fensterfarbe. Alle Farbtoene sind
-  blass (Pastell); lesbar bleibt es ueber die Schrift: dunkle Schrift auf
-  hellen, helle auf dunklen Flaechen. Werte als BGR ($00BBGGRR). }
+{ Derives all colours from window, bar and text colour. Light or dark is
+  decided by the brightness of the window colour. All hues are pale
+  (pastel); legibility comes from the text: dark text on light, light text
+  on dark surfaces. Values as BGR ($00BBGGRR). }
 const
-  { Balken und Marken, hell: rot #E39A9A, sand #E3C27E, gruen #9CCB98 }
+  { bars and badges, light: red #E39A9A, sand #E3C27E, green #9CCB98 }
   ROLE_LIGHT: array[brError..brHint] of TColor = ($009A9AE3, $007EC2E3, $0098CB9C);
-  { dunkel: rot #D49C9C, sand #D6C08C, gruen #9DC59B }
+  { dark: red #D49C9C, sand #D6C08C, green #9DC59B }
   ROLE_DARK:  array[brError..brHint] of TColor = ($009C9CD4, $008CC0D6, $009BC59D);
-  ACCENT_LIGHT     = TColor($00E8C3A9);   { #A9C3E8 Flaeche }
-  ACCENT_INK_LIGHT = TColor($00946C4F);   { #4F6C94 Schrift }
-  ACCENT_DARK      = TColor($007A5844);   { #44587A Flaeche }
-  ACCENT_INK_DARK  = TColor($00E0C0A9);   { #A9C0E0 Schrift }
-  NEUTRAL_DARK     = TColor($00CCA88F);   { #8FA8CC neutrale Balken }
+  ACCENT_LIGHT     = TColor($00E8C3A9);   { #A9C3E8 fill }
+  ACCENT_INK_LIGHT = TColor($00946C4F);   { #4F6C94 text }
+  ACCENT_DARK      = TColor($007A5844);   { #44587A fill }
+  ACCENT_INK_DARK  = TColor($00E0C0A9);   { #A9C0E0 text }
+  NEUTRAL_DARK     = TColor($00CCA88F);   { #8FA8CC neutral bars }
 var
   Strong: TColor;
   R:      TBarRole;
@@ -387,7 +387,7 @@ begin
     Strong := clBlack;
 
   Result.WindowText := EnsureContrast(TColor(ColorToRGB(AText)), Result.Window, Strong, 7);
-  { Leiste muss sich vom Fenster abheben }
+  { the bar must stand out from the window }
   if ContrastRatio(Result.Panel, Result.Window) < 1.04 then
     Result.Panel := BlendColor(Result.Window, Result.WindowText, 0.06);
   Result.PanelText := EnsureContrast(Result.WindowText, Result.Panel, Strong, 7);
@@ -431,16 +431,16 @@ begin
     Result.Info       := BlendColor(Result.Window, Result.Role[brWarning], 0.22);
   end;
 
-  { Schrift auf der Akzentflaeche: die Textfarbe (dunkel auf hellem,
-    hell auf dunklem Pastell), auf jeder der drei Stufen lesbar }
+  { text on the accent fill: the text colour (dark on light,
+    light on dark pastel), legible on each of the three levels }
   Result.AccentText := EnsureContrast(Result.WindowText, Result.Accent, Strong, 4.5);
   Result.AccentText := EnsureContrast(Result.AccentText, Result.AccentHot, Strong, 4.5);
   Result.AccentText := EnsureContrast(Result.AccentText, Result.AccentDown, Strong, 4.5);
-  { Akzent als Schrift: auf der helleren bzw. dunkleren der beiden Flaechen
-    pruefen (die kontrastaermere zaehlt) }
+  { accent as text: check against the lighter or darker of the two surfaces
+    (the one with less contrast counts) }
   Result.AccentInk := EnsureContrast(
     EnsureContrast(Result.AccentInk, Result.Panel, Strong, 4.5), Result.Window, Strong, 4.5);
-  { Linien liegen zwischen Flaeche und Schrift }
+  { lines lie between surface and text }
   Result.AccentLine := BlendColor(Result.Accent, Result.AccentInk, 0.5);
   Result.Muted := BlendColor(Result.WindowText, Result.Window, 0.36);
   Result.Muted := EnsureContrast(Result.Muted, Result.Window, Strong, 4.6);
@@ -448,8 +448,8 @@ begin
   Result.Muted := EnsureContrast(Result.Muted, Result.Card, Strong, 4.6);
   Result.InfoText := EnsureContrast(Result.WindowText, Result.Info, Strong, 7);
 
-  { Balken: blass, aber auf der Karte noch zu sehen (die Zahl steht in
-    Textfarbe daneben, die Art nennt die Beschriftung) }
+  { bars: pale, but still visible on the card (the number is next to it in
+    text colour, the label names the kind) }
   for R := Low(TBarRole) to High(TBarRole) do
     Result.Role[R] := EnsureContrast(Result.Role[R], Result.Card, Result.WindowText, 1.5);
   Result.ErrorText := EnsureContrast(Result.Role[brError], Result.Panel, Strong, 4.5);
@@ -457,18 +457,18 @@ end;
 
 function LightPalette: TLensPalette;
 begin
-  { Fenster #FFFFFF, Leiste #F3F5F9, Schrift #1B2330 }
+  { window #FFFFFF, bar #F3F5F9, text #1B2330 }
   Result := MakePalette(TColor($00FFFFFF), TColor($00F9F5F3), TColor($0030231B));
 end;
 
 function DarkPalette: TLensPalette;
 begin
-  { Fenster #1E222A, Leiste #272C36, Schrift #DDE2EA }
+  { window #1E222A, bar #272C36, text #DDE2EA }
   Result := MakePalette(TColor($002A221E), TColor($00362C27), TColor($00EAE2DD));
 end;
 
 { --------------------------------------------------------------------------- }
-{  Zeichenhilfen                                                               }
+{  Drawing helpers                                                             }
 { --------------------------------------------------------------------------- }
 
 function GpColor(AColor: TColor): ARGB;
@@ -493,9 +493,9 @@ begin
 end;
 
 procedure FillBox(ADC: HDC; const ARect: TRect; AFill: TColor; ABorder: TColor);
-{ Rechteck mit rechten Winkeln, wie die Bedienelemente der IDE. Der Rand
-  (1 Punkt) liegt auf der aeusseren Pixelreihe von ARect. AFill/ABorder =
-  clNone: weglassen. }
+{ Rectangle with right angles, like the IDE controls. The border
+  (1 point) lies on the outer pixel row of ARect. AFill/ABorder =
+  clNone: omit. }
 var
   Brush: HBRUSH;
 begin
@@ -515,7 +515,7 @@ end;
 
 procedure StrokeLines(ADC: HDC; const APoints: array of TPointF; AColor: TColor;
   AWidth: Single);
-{ Linienzug mit kantigen Enden und Ecken, geglaettet (Haken, Pfeile). }
+{ Polyline with square ends and corners, anti-aliased (check marks, arrows). }
 var
   G:   TGPGraphics;
   Pen: TGPPen;
@@ -558,7 +558,7 @@ end;
 
 procedure DrawChevron(ADC: HDC; ACenterX, ACenterY, ASize: Single; ADown: Boolean;
   AColor: TColor; AWidth: Single);
-{ Pfeilspitze nach unten (ADown) oder oben; ASize = halbe Breite. }
+{ Arrow head pointing down (ADown) or up; ASize = half the width. }
 var
   D: Single;
 begin
@@ -571,16 +571,16 @@ begin
 end;
 
 procedure SetScrollTheme(AWnd: HWND; ADark: Boolean);
-{ Rollbalken (und sonstige Systemteile) des Fensters hell oder dunkel -
-  dunkel ab Windows 10 1809; aeltere Systeme ignorieren den Namen. }
+{ Scroll bars (and other system parts) of the window light or dark -
+  dark from Windows 10 1809 on; older systems ignore the name. }
 begin
   if AWnd = 0 then Exit;
   if ADark then
     SetWindowTheme(AWnd, DARK_SCROLL_THEME, nil)
   else
     SetWindowTheme(AWnd, nil, nil);
-  { auch das Eck zwischen zwei Rollbalken neu zeichnen - es behielte sonst
-    die Farbe des vorigen Designs }
+  { also repaint the corner between two scroll bars - otherwise it would
+    keep the colour of the previous theme }
   RedrawWindow(AWnd, nil, 0, RDW_FRAME or RDW_INVALIDATE);
 end;
 
@@ -638,15 +638,15 @@ end;
 procedure TLensButton.CreateParams(var Params: TCreateParams);
 begin
   inherited;
-  { Besitzergezeichnet: Windows zeichnet dann nichts mehr selbst, alles
-    kommt als WM_DRAWITEM (hier CN_DRAWITEM). }
+  { Owner-drawn: Windows then draws nothing by itself any more, everything
+    arrives as WM_DRAWITEM (here CN_DRAWITEM). }
   Params.Style := (Params.Style and not BS_TYPE_MASK) or BS_OWNERDRAW;
 end;
 
 procedure TLensButton.SetButtonStyle(ADefault: Boolean);
 begin
-  { Nicht erben: die VCL setzte sonst BS_PUSHBUTTON/BS_DEFPUSHBUTTON und
-    damit BS_OWNERDRAW zurueck. }
+  { Do not inherit: the VCL would otherwise set BS_PUSHBUTTON/BS_DEFPUSHBUTTON
+    and thereby reset BS_OWNERDRAW. }
   if HandleAllocated then
     Invalidate;
 end;
@@ -763,13 +763,13 @@ end;
 
 procedure TLensButton.WMEraseBkgnd(var Message: TWMEraseBkgnd);
 begin
-  Message.Result := 1;   { die Flaeche wird ganz in CN_DRAWITEM gezeichnet }
+  Message.Result := 1;   { the surface is painted entirely in CN_DRAWITEM }
 end;
 
 procedure TLensButton.WMLButtonDblClk(var Message: TWMLButtonDblClk);
 begin
-  { Besitzergezeichnete Knoepfe melden den zweiten Klick eines
-    Doppelklicks nicht als Klick - als einfachen Druck behandeln. }
+  { Owner-drawn buttons do not report the second click of a double
+    click as a click - treat it as a single press. }
   Perform(WM_LBUTTONDOWN, TMessage(Message).WParam, TMessage(Message).LParam);
 end;
 
@@ -788,16 +788,16 @@ end;
 procedure TLensCheckBox.CreateParams(var Params: TCreateParams);
 begin
   inherited;
-  { Besitzergezeichnet; den Zustand fuehrt die VCL selbst (State), das
-    Umschalten kommt weiter ueber BN_CLICKED. }
+  { Owner-drawn; the VCL keeps the state itself (State), toggling still
+    arrives via BN_CLICKED. }
   Params.Style := (Params.Style and not BS_TYPE_MASK) or BS_OWNERDRAW;
 end;
 
 procedure TLensCheckBox.WndProc(var Message: TMessage);
 begin
   inherited;
-  { Zustandswechsel (Checked := ...) zeichnet ein besitzergezeichneter
-    Knopf nicht von selbst neu }
+  { an owner-drawn button does not repaint itself on a state change
+    (Checked := ...) }
   if (Message.Msg = BM_SETCHECK) and HandleAllocated then
     Invalidate;
 end;
@@ -960,7 +960,7 @@ begin
 end;
 
 procedure TLensComboBox.ApplyNative;
-{ Rollbalken der aufgeklappten Liste passend zum Design. }
+{ Scroll bars of the dropped-down list matching the theme. }
 var
   Info: TComboBoxInfo;
 begin
@@ -973,7 +973,7 @@ begin
 end;
 
 procedure TLensComboBox.ClearEditSel;
-{ Ohne Fokus soll im Textfeld nichts markiert sein. }
+{ Without focus nothing should be selected in the edit. }
 begin
   if HandleAllocated and (Style = csDropDown) and not Focused then
     SendMessage(WindowHandle, CB_SETEDITSEL, 0, MakeLParam(0, 0));
@@ -1007,8 +1007,8 @@ begin
     RT := Rect(R.Left + 4, R.Top + 3, RB.Left, R.Bottom - 3);
     Info.hwndItem := 0;
   end;
-  { nur csDropDown/csSimple haben ein Textfeld als eigenes Fenster (bei
-    der reinen Auswahlliste nennt Windows hier das Auswahlfeld selbst) }
+  { only csDropDown/csSimple have an edit as a separate window (for a
+    pure drop-down list Windows names the combo box itself here) }
   HasEdit := (Info.hwndItem <> 0) and (Info.hwndItem <> WindowHandle)
     and (Style in [csDropDown, csSimple]);
   Active  := Focused or DroppedDown;
@@ -1037,7 +1037,7 @@ begin
 
     if not HasEdit then
     begin
-      { Auswahlliste ohne Textfeld: den gewaehlten Eintrag selbst zeigen }
+      { drop-down list without an edit: show the selected item ourselves }
       if ItemIndex >= 0 then
         S := Items[ItemIndex]
       else
@@ -1057,7 +1057,7 @@ begin
 
     if HasEdit then
     begin
-      { das Textfeld ist ein eigenes Fenster und zeichnet sich selbst }
+      { the edit is a separate window and paints itself }
       GetWindowRect(Info.hwndItem, RE);
       MapWindowPoints(0, WindowHandle, RE, 2);
       ExcludeClipRect(ADC, RE.Left, RE.Top, RE.Right, RE.Bottom);
@@ -1101,14 +1101,14 @@ procedure TLensComboBox.WndProc(var Message: TMessage);
 begin
   inherited;
   try
-    { Ein Wert, der per Programm gesetzt wird, steht im Textfeld sonst
-      ganz markiert (Systemblau), auch ohne Fokus - ebenso nach einem
-      Schriftwechsel (Design): Markierung aufheben }
+    { A value set by code is otherwise fully selected in the edit
+      (system blue), even without focus - likewise after a font change
+      (theme): clear the selection }
     case Message.Msg of
       CB_SETCURSEL, CB_SELECTSTRING, WM_SETTEXT, WM_SETFONT, WM_KILLFOCUS, CM_EXIT:
         ClearEditSel;
     end;
-    { Was Windows dabei selbst gezeichnet haben koennte, gleich ersetzen }
+    { Replace right away whatever Windows may have drawn itself }
     case Message.Msg of
       WM_SETFOCUS, WM_KILLFOCUS, WM_ENABLE, CB_SETCURSEL, CB_SHOWDROPDOWN,
       CM_ENTER, CM_EXIT, CN_COMMAND:
@@ -1156,8 +1156,8 @@ begin
 end;
 
 procedure TLensEdit.WMNCPaint(var Message: TWMNCPaint);
-{ Den Rahmen (Nicht-Client-Bereich) ganz selbst zeichnen: aussen eine
-  Linie, innen in der Farbe des Feldes. }
+{ Draw the frame (non-client area) entirely ourselves: a line outside,
+  inside in the colour of the field. }
 var
   DC:     HDC;
   RW, RC: TRect;
@@ -1241,8 +1241,8 @@ end;
 { --------------------------------------------------------------------------- }
 
 procedure TLensLabel.DoDrawText(var Rect: TRect; Flags: Longint);
-{ Wie TCustomLabel.DoDrawText, aber immer mit GDI und Font.Color (auch
-  zum Messen, DT_CALCRECT). }
+{ Like TCustomLabel.DoDrawText, but always with GDI and Font.Color (also
+  for measuring, DT_CALCRECT). }
 var
   S: string;
 begin
@@ -1306,7 +1306,7 @@ begin
   FSortColumn  := -1;
   FBadgeColumn := -1;
   OwnerDraw := True;
-  { Eine leere Bildliste bestimmt die Zeilenhoehe (gezeichnet wird sie nie) }
+  { An empty image list determines the row height (it is never drawn) }
   FRowImages := TImageList.Create(Self);
   FRowImages.Width  := 1;
   FRowImages.Height := 22;
@@ -1328,7 +1328,7 @@ procedure TLensListView.CreateWnd;
 begin
   inherited;
   try
-    FRowFixPosted := False;   { das alte Fenster ist weg, seine Nachricht auch }
+    FRowFixPosted := False;   { the old window is gone, and so is its message }
     UpdateRowHeight;
     ListView_SetExtendedListViewStyleEx(WindowHandle, LVS_EX_DOUBLEBUFFER,
       LVS_EX_DOUBLEBUFFER);
@@ -1381,10 +1381,10 @@ begin
 end;
 
 procedure TLensListView.LMFixRows(var Message: TMessage);
-{ Die Zeilen sind hoeher als verlangt: Windows hat die Hoehe selbst
-  umgerechnet (Fenster vor dem Einsetzen in die IDE erzeugt, Schrift und
-  DPI aendern sich danach). Erst neu messen lassen; hilft das nicht, das
-  Fenster einmal neu erzeugen - dann stimmt die Hoehe von Anfang an. }
+{ The rows are taller than requested: Windows has converted the height
+  itself (window created before being inserted into the IDE, font and DPI
+  change afterwards). First let it re-measure; if that does not help,
+  recreate the window once - then the height is right from the start. }
 var
   RC: TRect;
   WP: TWindowPos;
@@ -1396,8 +1396,8 @@ begin
     UpdateRowHeight;
     if FRowFixStep = 1 then
     begin
-      { bekannter Weg, eine Liste mit LVS_OWNERDRAWFIXED neu messen zu
-        lassen: ihr eine Groessenaenderung melden (ohne die VCL) }
+      { known way to make a list with LVS_OWNERDRAWFIXED re-measure:
+        report a size change to it (bypassing the VCL) }
       GetWindowRect(WindowHandle, RC);
       FillChar(WP, SizeOf(WP), 0);
       WP.hwnd  := WindowHandle;
@@ -1456,8 +1456,8 @@ begin
 end;
 
 procedure TLensListView.DrawItem(Item: TListItem; Rect: TRect; State: TOwnerDrawState);
-{ Eine Zeile (Berichtsansicht): Hintergrund, je Spalte der Text; in der
-  Markenspalte eine farbige Marke hinter dem Text. }
+{ One row (report view): background, the text for each column; in the
+  badge column a coloured badge behind the text. }
 var
   P:     PLensPalette;
   Back, Fore, Mark, MarkBack: TColor;
@@ -1469,8 +1469,8 @@ var
 begin
   try
     P := FPalette;
-    { falsche Zeilenhoehe: einmal je Fenster nachstellen (nicht mitten im
-      Zeichnen - per Nachricht) }
+    { wrong row height: adjust once per window (not in the middle of
+      painting - via a message) }
     if not FRowFixPosted and (FRowFixStep < 2) and HandleAllocated
        and (Abs(Rect.Height - RowHeight) > 3) then
     begin
@@ -1517,8 +1517,8 @@ begin
 
       if (I = FBadgeColumn) and Assigned(FOnBadgeColor) and FOnBadgeColor(S, Mark) then
       begin
-        { Marke: blass getoentes Rechteck mit Rand in der Meldungsfarbe,
-          Schrift in der Textfarbe der Zeile }
+        { badge: pale tinted rectangle with a border in the message colour,
+          text in the row's text colour }
         TW := Canvas.TextWidth(S);
         MarkH := Canvas.TextHeight('Ag') + Scaled(Self, 2);
         MarkR.Left   := Cell.Left - Scaled(Self, 2);
@@ -1602,7 +1602,7 @@ begin
       ARect.Bottom - 1);
     if Sorted then
     begin
-      { Sortierpfeil: bei rechtsbuendigen Spalten links, sonst rechts }
+      { sort arrow: on the left for right-aligned columns, otherwise on the right }
       if Flags = DT_RIGHT then
       begin
         DrawChevron(ADC, RT.Left + Scaled(Self, 4), (RT.Top + RT.Bottom) / 2,
@@ -1644,7 +1644,7 @@ begin
         end;
       CDDS_POSTPAINT:
         begin
-          { Rest rechts der letzten Spalte }
+          { remainder to the right of the last column }
           Header := ACD.hdr.hwndFrom;
           Winapi.Windows.GetClientRect(Header, RC);
           Count := Header_GetItemCount(Header);
@@ -1670,7 +1670,7 @@ procedure TLensListView.WndProc(var Message: TMessage);
 var
   Hdr: PNMHdr;
 begin
-  { Spaltenkopf: seine Zeichenanfragen (NM_CUSTOMDRAW) kommen an die Liste }
+  { column header: its paint requests (NM_CUSTOMDRAW) go to the list }
   if (Message.Msg = WM_NOTIFY) and HandleAllocated then
   begin
     Hdr := PNMHdr(Message.LParam);
@@ -1700,8 +1700,8 @@ procedure TLensPageControl.TCMAdjustRect(var Message: TMessage);
 begin
   if Message.WParam = 0 then
   begin
-    { Fensterflaeche -> Seitenflaeche: die ganze Flaeche, ohne Rahmen. Die
-      VCL zieht danach oben 2 Punkte ab (GetDisplayRect) - hier vorhalten. }
+    { window area -> page area: the whole area, without a border. The
+      VCL then subtracts 2 points at the top (GetDisplayRect) - compensate here. }
     if (Message.LParam <> 0) and (TabPosition = tpTop) then
       Dec(PRect(Message.LParam).Top, 2);
     Message.Result := 0;
@@ -1747,8 +1747,8 @@ procedure TLensPageControl.CMDialogKey(var Message: TCMDialogKey);
 var
   Next: Integer;
 begin
-  { Strg+Tab / Strg+Umschalt+Tab: die Reiter sind unsichtbar, darum selbst
-    weiterschalten }
+  { Ctrl+Tab / Ctrl+Shift+Tab: the tabs are invisible, so switch
+    ourselves }
   if (Message.CharCode = VK_TAB) and (GetKeyState(VK_CONTROL) < 0) and (PageCount > 0)
      and (Focused or Winapi.Windows.IsChild(WindowHandle, Winapi.Windows.GetFocus)) then
   begin
@@ -1856,8 +1856,8 @@ begin
         for I := 0 to FPages.PageCount - 1 do
         begin
           S := FPages.Pages[I].Caption;
-          { Breite immer in Fettschrift messen - sonst springen die Reiter
-            beim Wechsel }
+          { always measure the width in bold - otherwise the tabs jump
+            when switching }
           C.Font := Font;
           C.Font.Style := [fsBold];
           TW := C.TextWidth(S);
@@ -1884,7 +1884,7 @@ begin
           LensText(C, S, RT, DT_CENTER or DT_VCENTER or DT_NOPREFIX);
         end;
       end;
-      { Nebentext rechtsbuendig im freien Rest }
+      { secondary text right-aligned in the remaining space }
       RT := Rect(X + Scaled(Self, 16), 0, W - Scaled(Self, 12), H - 1);
       if (FInfoText <> '') and (RT.Width > Scaled(Self, 40)) then
       begin

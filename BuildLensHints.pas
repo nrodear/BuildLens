@@ -1,9 +1,9 @@
 unit BuildLensHints;
 
 {
-  Fix-Vorschlaege fuer bekannte Delphi-Compiler-Codes (dcc32/dcc64), auf
-  Englisch wie die ganze Oberflaeche. Wird im BuildLens-Fenster angezeigt,
-  wenn ein Code gefiltert wird.
+  Fix suggestions for known Delphi compiler codes (dcc32/dcc64), in
+  English like the whole UI. Shown in the BuildLens window when a code
+  is filtered.
 }
 
 interface
@@ -23,7 +23,7 @@ begin
   GHints := TDictionary<string, string>.Create;
 
   { ------------------------------------------------------------------ }
-  {  Warnungen                                                           }
+  {  Warnings                                                            }
   { ------------------------------------------------------------------ }
 
   GHints.Add('W1000',
@@ -101,7 +101,7 @@ begin
     'Check whether the API really requires AnsiString or a Unicode variant is available.');
 
   { ------------------------------------------------------------------ }
-  {  Hinweise                                                            }
+  {  Hints                                                               }
   { ------------------------------------------------------------------ }
 
   GHints.Add('H2077',
@@ -146,7 +146,7 @@ begin
     'link to midas.res or exclude the conflicting library.');
 
   { ------------------------------------------------------------------ }
-  {  Fehler                                                              }
+  {  Errors                                                              }
   { ------------------------------------------------------------------ }
 
   GHints.Add('E2003',

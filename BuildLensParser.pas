@@ -1,40 +1,40 @@
 unit BuildLensParser;
 
 {
-  Parst Delphi-Compiler-Ausgaben (dcc32/dcc64/...) und liefert eine
-  formatierte Statistik.
+  Parses Delphi compiler output (dcc32/dcc64/...) and returns formatted
+  statistics.
 
-  Hauptquelle ist der Text des Reiters "Erzeugen"/"Build" im IDE-
-  Meldungsfenster (BuildLensCapture), Rueckfall sind Log-Dateien (MSBuild,
-  gespeicherte IDE-Ausgabe). Format-Vorlage: uCompilerMessageParse im
-  StaticCodeAnalyser-Repo.
+  The main source is the text of the "Build" tab ("Erzeugen" in the German
+  IDE) of the IDE message window (BuildLensCapture); the fallback is log
+  files (MSBuild, saved IDE output). Format template: uCompilerMessageParse
+  in the StaticCodeAnalyser repo.
 
-  Meldungszeilen (Nummer immer [EFWH] + vier Ziffern; die ART kommt aus dem
-  Buchstaben der Nummer, nicht aus dem Wort davor - damit gehen deutsche
-  und englische IDE gleich):
-    IDE      [dcc32 Warnung] datei.pas(42): W1000 Symbol '...' ist veraltet
-    IDE      [dcc32 Hint] datei.pas(42): H2443 Inline function ...
+  Message lines (number is always [EFWH] + four digits; the KIND comes from
+  the letter of the number, not from the word before it - so German and
+  English IDEs work the same):
+    IDE      [dcc32 Warnung] unit1.pas(42): W1000 Symbol '...' ist veraltet
+    IDE      [dcc32 Hint] unit1.pas(42): H2443 Inline function ...
     IDE      [dcc32 Schwerwiegender Fehler] F1026 Datei nicht gefunden ...
-             (ohne Position)
-    msbuild  D:\p\datei.pas(42,3): warning W1000: Text [D:\p\x.dproj]
-    dcc-CLI  Sub\datei.pas(42) Warning: W1000 Text
-  Fuehrende Leerzeichen/Tabs werden ignoriert; eingerueckte Folgezeilen
-  ("  datei.pas(12): Verwandte Deklaration ...") zaehlen nicht.
+             (no position)
+    msbuild  D:\p\unit1.pas(42,3): warning W1000: Text [D:\p\x.dproj]
+    dcc-CLI  Sub\unit1.pas(42) Warning: W1000 Text
+  Leading spaces/tabs are ignored; indented continuation lines
+  ("  unit1.pas(12): Verwandte Deklaration ...") are not counted.
 
-  Kommen IDE-Zeilen ([dccNN ...]) vor, zaehlen nur diese; sonst die
-  msbuild-/CLI-Zeilen, doppelte (msbuild wiederholt sie in der
-  Zusammenfassung) einmal.
+  If IDE lines ([dccNN ...]) are present, only those count; otherwise the
+  msbuild/CLI lines, duplicates (msbuild repeats them in the summary)
+  once.
 
-  Rahmen- und Summenzeilen (DE/EN):
+  Frame and summary lines (German/English IDE):
     Erzeugen von X.dproj (Debug, Win64)   / Building X.dproj (...)
     Compilieren von X.dproj (Debug, Win64) / Compiling X.dproj (...)
-    Erfolg / Success, Fehlgeschlagen / Misslungen / Failed (D12 deutsch:
+    Erfolg / Success, Fehlgeschlagen / Misslungen / Failed (D12 German:
     "Misslungen")
     Verstrichene Zeit: 00:00:00.7 / Elapsed time: 00:00:00.7
     Vergangene Zeit 00:00:17.43   / Time Elapsed 00:00:17.43   (msbuild)
     605 Warnung(en) / 605 Warning(s), 0 Fehler / 0 Error(s)    (msbuild)
-  Eine Projektgruppe liefert je Projekt einen Rahmen: Projekte,
-  Konfigurationen und Plattformen werden gesammelt, Zeiten addiert.
+  A project group yields one frame per project: projects, configurations
+  and platforms are collected, times are added up.
 }
 
 interface
@@ -61,14 +61,14 @@ type
     Proj, Time, Failed, Succeeded, WarnSum, ErrSum: TRegEx;
   end;
 
-  { Wonach TBuildStats.TopCounts zaehlt. }
+  { What TBuildStats.TopCounts counts by. }
   TCountKey = (ckCode, ckFile, ckErrorFile, ckDeprecated);
   TCountPair = TPair<string, Integer>;
 
   TBuildStats = class
   private
     FMessages:      TList<TBuildMessage>;
-    FOtherMessages: TList<TBuildMessage>;   { msbuild-/CLI-Form, nur Rueckfall }
+    FOtherMessages: TList<TBuildMessage>;   { msbuild/CLI form, fallback only }
     FOtherKeys:     TDictionary<string, Boolean>;
     FRx:            TLinePatterns;
     FProjectName:   string;
@@ -80,8 +80,8 @@ type
     FTotalErrors:   Integer;
     FTotalWarnings: Integer;
     FTotalHints:    Integer;
-    FSawErrSum:     Boolean;   { msbuild-Summenzeile "N Fehler" gesehen }
-    FSawWarnSum:    Boolean;   { msbuild-Summenzeile "N Warnung(en)" gesehen }
+    FSawErrSum:     Boolean;   { msbuild summary line "N errors" seen }
+    FSawWarnSum:    Boolean;   { msbuild summary line "N warnings" seen }
 
     procedure ParseLine(const ALine: string);
     function  GetBuildTime: string;
@@ -94,10 +94,10 @@ type
     procedure ParseLines(ALines: TStrings);
 
     function FormatReport: string;
-    { Die ATop haeufigsten Codes / Dateien (alle Meldungen bzw. nur Fehler) /
-      veralteten Symbole, absteigend
-      nach Anzahl (bei Gleichstand alphabetisch). Meldungen ohne Datei bzw.
-      ohne Symbol zaehlen dort nicht. }
+    { The ATop most frequent codes / files (all messages or errors only) /
+      deprecated symbols, sorted descending
+      by count (ties alphabetically). Messages without a file or
+      without a symbol are not counted there. }
     function TopCounts(AKey: TCountKey; ATop: Integer): TArray<TCountPair>;
 
     property ProjectName:   string  read FProjectName;
@@ -111,17 +111,17 @@ type
     property Messages:      TList<TBuildMessage> read FMessages;
   end;
 
-{ True, wenn ALines nach Compiler-Ausgabe aussieht: Projektkopf wie
-  "Erzeugen von X.dproj (...)", eine Meldungszeile oder eine Rahmenzeile
-  (Erfolg/Success, Fehlgeschlagen/Misslungen/Failed, Verstrichene Zeit/
-  Elapsed time). Plausibilitaetspruefung fuer den Leser des
-  Meldungsfensters. }
+{ True if ALines looks like compiler output: a project header like
+  "Building X.dproj (...)", a message line or a frame line
+  (Success/Erfolg, Failed/Fehlgeschlagen/Misslungen, Elapsed time/
+  Verstrichene Zeit). Plausibility check for the message window
+  reader. }
 function LooksLikeCompilerOutput(ALines: TStrings): Boolean;
-{ Strenger: nur Projektkopf oder IDE-Meldungszeile ([dccNN ...]) - damit
-  der Leser einen Baum allein am Inhalt als Build-Reiter erkennen darf. }
+{ Stricter: only a project header or an IDE message line ([dccNN ...]) - so
+  the reader may recognise a tree as the Build tab by its content alone. }
 function LooksLikeIdeBuildTab(ALines: TStrings): Boolean;
-{ Name des veralteten Symbols/der veralteten Unit aus W1000/W1006 (erster
-  Text in '...'), sonst ''. }
+{ Name of the deprecated symbol/unit from W1000/W1006 (first text in
+  '...'), otherwise ''. }
 function DeprecatedSymbol(const AMsg: TBuildMessage): string;
 
 implementation
@@ -134,14 +134,14 @@ const
 
 function MakePatterns: TLinePatterns;
 begin
-  { Gruppen: IdePos 1 Tool, 2 Wort, 3 Datei, 4 Zeile, 5 Spalte, 6 Nr, 7 Text }
+  { Groups: IdePos 1 tool, 2 word, 3 file, 4 line, 5 column, 6 no., 7 text }
   Result.IdePos   := TRegEx.Create(RX_TOOL + '(.+?)' + RX_POS + ':\s*' + RX_NR + RX_TEXT);
-  { IdeNoPos 1 Tool, 2 Wort, 3 Nr, 4 Text }
+  { IdeNoPos 1 tool, 2 word, 3 no., 4 text }
   Result.IdeNoPos := TRegEx.Create(RX_TOOL + RX_NR + RX_TEXT);
-  { MsBuild 1 Datei, 2 Zeile, 3 Spalte, 4 Wort, 5 Nr, 6 Text }
+  { MsBuild 1 file, 2 line, 3 column, 4 word, 5 no., 6 text }
   Result.MsBuild  := TRegEx.Create('^(.+?)' + RX_POS + '\s*:\s*([^:]*?)\s*' + RX_NR +
     '\s*:\s*(.*)$');
-  { CliPos 1 Datei, 2 Zeile, 3 Spalte, 4 Wort, 5 Nr, 6 Text }
+  { CliPos 1 file, 2 line, 3 column, 4 word, 5 no., 6 text }
   Result.CliPos   := TRegEx.Create('^(.+?)' + RX_POS + '\s+([^:()]+?)\s*:\s*' + RX_NR + RX_TEXT);
 
   Result.Proj    := TRegEx.Create(
@@ -158,8 +158,8 @@ end;
 
 function GroupText(const M: TMatch; AIndex: Integer): string;
 begin
-  { Nicht teilnehmende Gruppen am Ende zaehlt Delphi nicht mit - ohne die
-    Count-Pruefung wirft Groups[i] "Index ausserhalb des Bereichs". }
+  { Delphi does not count non-participating groups at the end - without the
+    Count check, Groups[i] raises "index out of bounds". }
   if (AIndex > 0) and (AIndex < M.Groups.Count) and M.Groups[AIndex].Success then
     Result := M.Groups[AIndex].Value
   else
@@ -173,14 +173,14 @@ begin
   else if (ACode <> '') and CharInSet(ACode[1], ['H', 'h']) then
     Result := mkHinweis
   else
-    Result := mkFehler;   { E und F }
+    Result := mkFehler;   { E and F }
 end;
 
 function StripProjectSuffix(const AText: string): string;
 var
   P: Integer;
 begin
-  { msbuild haengt ' [D:\p\x.dproj]' an }
+  { msbuild appends ' [D:\p\x.dproj]' }
   Result := AText;
   if not EndsText('proj]', Result) then Exit;
   P := LastDelimiter('[', Result);
@@ -325,7 +325,7 @@ begin
   T := Trim(ALine);
   if T = '' then Exit;
 
-  { IDE-Form: [dcc32 Warnung] ... }
+  { IDE form: [dcc32 Warning] ... }
   if T[1] = '[' then
   begin
     M := FRx.IdePos.Match(T);
@@ -340,12 +340,12 @@ begin
       FMessages.Add(MakeMessage(M, 0, 0, 3, 4, T));
       Exit;
     end;
-    Exit;   { andere Klammer-Zeilen (z. B. Bruecken-Echo) nie zaehlen }
+    Exit;   { never count other bracket lines (e.g. bridge echo) }
   end;
 
-  { msbuild-/CLI-Form: nur Rueckfall (siehe ParseLines), Dubletten einmal.
-    Eingerueckte Folgezeilen ("  x.pas(12): Verwandte Deklaration ...")
-    tragen keine Nummer und passen auf keine Form. }
+  { msbuild/CLI form: fallback only (see ParseLines), duplicates once.
+    Indented continuation lines ("  x.pas(12): Related declaration ...")
+    carry no number and match no form. }
   M := FRx.MsBuild.Match(T);
   IsMsBuild := M.Success;
   if not IsMsBuild then
@@ -355,9 +355,9 @@ begin
     Msg := MakeMessage(M, 1, 2, 5, 6, T);
     if IsMsBuild then
       Msg.Text := StripProjectSuffix(Msg.Text);
-    { Schluessel aus dem DATEINAMEN (nicht dem Rohpfad) ohne Spalte: msbuild
-      schreibt absolut mit (42,3), die dcc-CLI relativ mit (42) - dieselbe
-      Meldung soll nur einmal zaehlen. }
+    { Key from the FILE NAME (not the raw path) without column: msbuild
+      writes absolute paths with (42,3), the dcc CLI relative ones with
+      (42) - the same message should only count once. }
     Key := LowerCase(Msg.FileName) + #1 + IntToStr(Msg.Line) + #1 +
       UpperCase(Msg.Code) + #1 + Msg.Text;
     if not FOtherKeys.ContainsKey(Key) then
@@ -420,8 +420,8 @@ begin
   Clear;
   Lines := TStringList.Create;
   try
-    { UTF-8 bevorzugen (IDE-/MSBuild-Logs), bei Dekodierfehlern auf das
-      automatisch erkannte Encoding (BOM/ANSI) zurueckfallen. }
+    { Prefer UTF-8 (IDE/MSBuild logs); on decoding errors fall back to the
+      auto-detected encoding (BOM/ANSI). }
     try
       Lines.LoadFromFile(AFileName, TEncoding.UTF8);
     except
@@ -443,14 +443,14 @@ begin
   for I := 0 to ALines.Count - 1 do
     ParseLine(ALines[I]);
 
-  { IDE-Zeilen haben Vorrang; nur ohne sie zaehlen msbuild-/CLI-Zeilen
-    (ein msbuild-Log kann beide Formen derselben Meldung enthalten). }
+  { IDE lines take precedence; msbuild/CLI lines only count without them
+    (an msbuild log can contain both forms of the same message). }
   if FMessages.Count = 0 then
     FMessages.AddRange(FOtherMessages);
   FOtherMessages.Clear;
   FOtherKeys.Clear;
 
-  { Hinweise immer selbst zaehlen (kein eigener Footer-Eintrag) }
+  { Always count hints ourselves (no footer entry of their own) }
   FTotalHints := 0;
   CountedW := 0;
   CountedE := 0;
@@ -468,18 +468,18 @@ begin
     end;
   end;
 
-  { Warnungen: der msbuild-Footer zaehlt Warnungen + Hinweise zusammen
-    (Warnungen = Summe - Hinweise). Ist das negativ oder fehlt die Zeile,
-    selbst zaehlen - das betrifft NUR die Warnungen. Der Text des IDE-
-    Meldungsfensters hat nie einen Footer. }
+  { Warnings: the msbuild footer counts warnings + hints together
+    (warnings = total - hints). If that is negative or the line is
+    missing, count ourselves - this affects ONLY the warnings. The text of
+    the IDE message window never has a footer. }
   if FSawWarnSum and (FTotalWarnings - FTotalHints >= 0) then
     FTotalWarnings := FTotalWarnings - FTotalHints
   else
     FTotalWarnings := CountedW;
 
-  { Fehler: sobald eine Summenzeile gesehen wurde, nie unter ihr - Fehler
-    ohne Position (F1026, MSBxxxx) stehen nur dort -, und nie unter der Zahl
-    der gelesenen Fehlerzeilen. }
+  { Errors: once a summary line has been seen, never below it - errors
+    without a position (F1026, MSBxxxx) appear only there - and never below
+    the number of error lines read. }
   if FSawErrSum then
     FTotalErrors := Max(FTotalErrors, CountedE)
   else
@@ -596,7 +596,7 @@ begin
     begin
       Msg := FMessages[I];
 
-      { Code-Zaehler }
+      { code counters }
       if CodeCount.ContainsKey(Msg.Code) then
         CodeCount[Msg.Code] := CodeCount[Msg.Code] + 1
       else
@@ -605,7 +605,7 @@ begin
         CodeDesc.Add(Msg.Code, Msg.Text);
       end;
 
-      { Datei-Zaehler }
+      { File counters }
       if Msg.Kind = mkWarnung then
       begin
         if FileWarn.ContainsKey(Msg.FileName) then
@@ -621,7 +621,7 @@ begin
           FileHint.Add(Msg.FileName, 1);
       end;
 
-      { Veraltete Symbole/Units aus W1000/W1006 }
+      { Deprecated symbols/units from W1000/W1006 }
       Sym := DeprecatedSymbol(Msg);
       if Sym <> '' then
       begin
@@ -632,7 +632,7 @@ begin
       end;
     end;
 
-    { --- Kopfzeile --- }
+    { --- Header --- }
     SL.Add('BUILD LOG STATISTICS');
     SL.Add('===========================================');
     SL.Add('');
@@ -643,7 +643,7 @@ begin
     SL.Add('Build time:     ' + IfThen(BuildTime <> '', BuildTime, '-'));
     SL.Add('Result:         ' + IfThen(FSuccess, 'SUCCESS', 'FAILED'));
 
-    { --- Meldungszahlen --- }
+    { --- Message counts --- }
     SL.Add('');
     SL.Add('MESSAGES');
     SL.Add(LINE);
@@ -658,7 +658,7 @@ begin
     SL.Add(LINE);
     AppendTop(SL, CodeCount, CodeDesc, 0);
 
-    { --- Veraltete Symbole --- }
+    { --- Deprecated symbols --- }
     if SymCount.Count > 0 then
     begin
       SL.Add('');
@@ -667,7 +667,7 @@ begin
       AppendTop(SL, SymCount, nil, 0);
     end;
 
-    { --- Top Dateien Warnungen --- }
+    { --- Top files warnings --- }
     if FileWarn.Count > 0 then
     begin
       SL.Add('');
@@ -676,7 +676,7 @@ begin
       AppendTop(SL, FileWarn, nil, 1);
     end;
 
-    { --- Top Dateien Hinweise --- }
+    { --- Top files hints --- }
     if FileHint.Count > 0 then
     begin
       SL.Add('');

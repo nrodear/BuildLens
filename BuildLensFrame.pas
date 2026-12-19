@@ -13,11 +13,11 @@ uses
   BuildLensParser, BuildLensHints, BuildLensCapture, BuildLensTheme;
 
 type
-  { Selbst gezeichnete Fassungen unter den Standardnamen (BuildLensTheme):
-    das Formular (.dfm) nennt TButton usw., und beim Laden nimmt der Leser
-    die Klasse, mit der das Feld im Frame deklariert ist - also diese. So
-    bleibt das Formular im Designer der IDE mit Standardkomponenten
-    bearbeitbar. }
+  { Self-drawn versions under the standard names (BuildLensTheme):
+    the form (.dfm) names TButton etc., and when loading, the reader takes
+    the class the field is declared with in the frame - i.e. these. This
+    keeps the form editable in the IDE designer with standard
+    components. }
   TButton      = class(TLensButton);
   TCheckBox    = class(TLensCheckBox);
   TComboBox    = class(TLensComboBox);
@@ -35,7 +35,7 @@ type
     Desc:  string;
   end;
 
-  { Ein Balken der Uebersicht. }
+  { One bar of the overview. }
   TChartItem = record
     Text:  string;
     Value: Integer;
@@ -45,13 +45,13 @@ type
 
   TMessageKinds = set of TMessageKind;
 
-  { Design des Fensters: System = hell oder dunkel wie das IDE-Design. }
+  { Window theme: System = light or dark like the IDE theme. }
   TLensTheme = (ltSystem, ltLight, ltDark);
 
-  { Filter des Reiters "Code". Alle Teile gelten zusammen (UND); leere
-    Teile filtern nicht. Code und Datei: genau (ohne Gross-/Klein-
-    schreibung) oder als Maske mit * und ?; Text: unscharfe Suche ueber
-    Code, Dateiname, Zeile und Meldung (FuzzyTextMatches). }
+  { Filter of the "Code" tab. All parts apply together (AND); empty parts
+    do not filter. Code and file: exact (case-insensitive) or as a mask
+    with * and ?; text: fuzzy search over code, file name, line and
+    message (FuzzyTextMatches). }
   TMsgFilter = record
     Kinds:    TMessageKinds;
     Code:     string;
@@ -63,14 +63,14 @@ type
     function Matches(const AMsg: TBuildMessage): Boolean;
   end;
 
-  { Anklickbare Zeile der Uebersicht. }
+  { Clickable row of the overview. }
   TOvTarget = (otKind, otCode, otFile, otErrorFile, otSymbol);
   TOvHit = record
     R:      TRect;
     Target: TOvTarget;
     Key:    string;
-    Kind:   TMessageKind;   { nur otKind }
-    Value:  Integer;        { 0 = nicht anklickbar }
+    Kind:   TMessageKind;   { otKind only }
+    Value:  Integer;        { 0 = not clickable }
   end;
 
   TBuildLensFrame = class(TFrame)
@@ -155,32 +155,32 @@ type
     FCodeSortAsc: Boolean;
     FCodeMsgs:    TArray<TBuildMessage>;
     FRecentFiles: TStringList;
-    { Filter des Reiters "Code" und sein Verlauf (Rueckgaengig) }
+    { filter of the "Code" tab and its history (undo) }
     FFilter:      TMsgFilter;
     FFilterUndo:  TList<TMsgFilter>;
     FUpdatingUI:  Boolean;
-    { Uebersicht (Reiter 1): beim Neuaufbau der Statistik gefuellt }
+    { overview (tab 1): filled when the statistics are rebuilt }
     FOvHasData:   Boolean;
     FOvTotals:    array[TMessageKind] of Integer;
     FOvCodes:     TArray<TCountPair>;
     FOvFiles:     TArray<TCountPair>;
     FOvErrFiles:  TArray<TCountPair>;
     FOvSymbols:   TArray<TCountPair>;
-    FOvHits:      TArray<TOvHit>;   { beim Zeichnen gefuellt }
-    FOvHover:     Integer;          { Index in FOvHits, -1 = keiner }
-    FOvBuffer:    TBitmap;          { Zeichenpuffer gegen Flackern }
-    { Design (System/Hell/Dunkel), gespeichert in settings.ini }
+    FOvHits:      TArray<TOvHit>;   { filled while painting }
+    FOvHover:     Integer;          { index into FOvHits, -1 = none }
+    FOvBuffer:    TBitmap;          { paint buffer against flicker }
+    { theme (System/Light/Dark), stored in settings.ini }
     FTheme:       TLensTheme;
-    FPal:         TLensPalette;     { Farben des aktiven Designs }
-    FTabBar:      TLensTabBar;      { eigene Reiterleiste ueber pgcMain }
-    FLines:       TArray<TPanel>;   { Trennlinien (1 Punkt) }
-    FThemeNotifier:      TObject;   { IDE meldet Designwechsel (System) }
-    FThemeNotifierRef:   IInterface;   { haelt den Notifier am Leben }
+    FPal:         TLensPalette;     { colours of the active theme }
+    FTabBar:      TLensTabBar;      { own tab bar above pgcMain }
+    FLines:       TArray<TPanel>;   { separator lines (1 point) }
+    FThemeNotifier:      TObject;   { IDE reports theme changes (System) }
+    FThemeNotifierRef:   IInterface;   { keeps the notifier alive }
     FThemeNotifierIndex: Integer;
-    FHintCollapsed: Boolean;        { Behebungsvorschlag eingeklappt (settings.ini) }
-    FHintCode:    string;           { Code, zu dem der Vorschlag gehoert }
-    FDebugTimer:  TTimer;           { nur zum Testen (debug.cmd) }
-    FDebugBase:   array[0..2] of TColor;   { nur zum Testen: Grundfarben fuer "System" }
+    FHintCollapsed: Boolean;        { fix suggestion collapsed (settings.ini) }
+    FHintCode:    string;           { code the suggestion belongs to }
+    FDebugTimer:  TTimer;           { testing only (debug.cmd) }
+    FDebugBase:   array[0..2] of TColor;   { testing only: base colours for "System" }
     FDebugBaseSet: Boolean;
     procedure LoadSettings;
     procedure SaveSettings;
@@ -259,8 +259,8 @@ const
 { --------------------------------------------------------------------------- }
 
 function PatternMatches(const AValue, APattern: string): Boolean;
-{ Leeres Muster passt immer; mit * oder ? als Maske, sonst genau (beides
-  ohne Gross-/Kleinschreibung). }
+{ An empty pattern always matches; with * or ? as a mask, otherwise exact
+  (both case-insensitive). }
 begin
   if APattern = '' then
     Exit(True);
@@ -268,7 +268,7 @@ begin
     try
       Result := MatchesMask(AValue, APattern);
     except
-      Result := False;   { ungueltige Maske (z. B. offene [) }
+      Result := False;   { invalid mask (e.g. unclosed [) }
     end
   else
     Result := SameText(AValue, APattern);
@@ -291,7 +291,7 @@ begin
     and SameText(FileName, B.FileName) and (Text = B.Text);
 end;
 
-{ ---- Unscharfe Textsuche (Feld "Text" im Reiter Code) ---- }
+{ ---- Fuzzy text search ("Text" field in the Code tab) ---- }
 
 function IsWordChar(C: Char): Boolean;
 begin
@@ -299,8 +299,8 @@ begin
 end;
 
 function SplitWords(const S: string): TArray<string>;
-{ Woerter = Folgen aus Buchstaben, Ziffern, _ (Punkte, Klammern,
-  Hochkommas trennen: 'uMainForm.pas' -> umainform, pas). }
+{ Words = runs of letters, digits, _ (dots, brackets, quotes separate:
+  'uMainForm.pas' -> umainform, pas). }
 var
   I, Start: Integer;
 begin
@@ -320,10 +320,10 @@ begin
 end;
 
 function CompactSubsequence(const AToken, AWord: string): Boolean;
-{ Kommen die Zeichen von AToken der Reihe nach in AWord vor, und zwar
-  dicht genug (Spanne hoechstens doppelte Tokenlaenge)? 'umf' in
-  'umainform', 'invprt' in 'uinvoiceprinter' - aber nicht drei Buchstaben,
-  die weit verstreut in einem langen Wort stehen. }
+{ Do the characters of AToken occur in order in AWord, and close enough
+  together (span at most twice the token length)? 'umf' in 'umainform',
+  'invprt' in 'uinvoiceprinter' - but not three letters scattered far
+  apart in a long word. }
 var
   S, I, J, Span: Integer;
 begin
@@ -347,13 +347,13 @@ begin
         Exit(True);
     end
     else
-      Exit;   { ab hier passt es auch fuer spaetere Starts nicht mehr }
+      Exit;   { from here on it cannot match for later starts either }
   end;
 end;
 
 function EditDistance(const A, B: string; ALimit: Integer): Integer;
-{ Tippfehler-Abstand (Levenshtein; zwei vertauschte Nachbarzeichen zaehlen
-  als ein Fehler). Bricht ab, sobald er sicher ueber ALimit liegt. }
+{ Typo distance (Levenshtein; two swapped adjacent characters count as
+  one error). Stops as soon as it is certainly above ALimit. }
 var
   PrevPrev, Prev, Cur: TArray<Integer>;
   I, J, RowMin: Integer;
@@ -374,7 +374,7 @@ begin
       Cur[J] := Min(Min(Prev[J] + 1, Cur[J - 1] + 1),
         Prev[J - 1] + Ord(A[I] <> B[J]));
       if (I > 1) and (J > 1) and (A[I] = B[J - 1]) and (A[I - 1] = B[J]) then
-        Cur[J] := Min(Cur[J], PrevPrev[J - 2] + 1);   { Dreher }
+        Cur[J] := Min(Cur[J], PrevPrev[J - 2] + 1);   { transposition }
       RowMin := Min(RowMin, Cur[J]);
     end;
     if RowMin > ALimit then
@@ -386,9 +386,9 @@ begin
 end;
 
 function TokenMatches(const AToken, AHay: string; const AWords: TArray<string>): Boolean;
-{ Ein Suchwort trifft: als Teiltext irgendwo; sonst unscharf in einem
-  Wort - als dichte Zeichenfolge (Kuerzel) oder ab 4 Zeichen mit einem
-  Tippfehler (ganzes Wort oder Wortanfang). }
+{ A search word matches: as a substring anywhere; otherwise fuzzily in a
+  word - as a compact character sequence (abbreviation) or, from 4
+  characters on, with one typo (whole word or word prefix). }
 var
   W: string;
 begin
@@ -413,9 +413,8 @@ begin
 end;
 
 function FuzzyTextMatches(const AQuery: string; const AMsg: TBuildMessage): Boolean;
-{ Suche ueber Code, Dateiname, Zeile und Meldung. Mehrere Woerter
-  (durch Leerzeichen getrennt) muessen alle treffen. Gross-/Klein-
-  schreibung egal. }
+{ Search over code, file name, line and message. Several words
+  (separated by spaces) must all match. Case-insensitive. }
 var
   Hay:    string;
   Words:  TArray<string>;
@@ -425,7 +424,7 @@ begin
   if AMsg.Line > 0 then
     Hay := Hay + IntToStr(AMsg.Line) + ' ';
   Hay := AnsiLowerCase(Hay + AMsg.Text);
-  Words := nil;   { erst bei Bedarf - der Teiltext trifft meist schon }
+  Words := nil;   { only when needed - the substring usually matches already }
   for Token in AnsiLowerCase(AQuery).Split([' ', #9], TStringSplitOptions.ExcludeEmpty) do
   begin
     if Pos(Token, Hay) > 0 then
@@ -452,7 +451,7 @@ begin
 end;
 
 function DebugFile(const AName: string): string;
-{ Schalterdateien zum Testen in %TEMP%\DelphiBuildBridge. }
+{ Switch files for testing in %TEMP%\DelphiBuildBridge. }
 begin
   Result := TPath.Combine(TPath.GetTempPath, 'DelphiBuildBridge\' + AName);
 end;
@@ -465,19 +464,19 @@ begin
   FStats       := TBuildStats.Create;
   FSortCol     := 2;
   FSortAsc     := False;
-  FCodeSortCol := -1;   { Reihenfolge des Logs }
+  FCodeSortCol := -1;   { log order }
   FCodeSortAsc := True;
   FOvHover     := -1;
   FFilter      := TMsgFilter.All;
   FFilterUndo  := TList<TMsgFilter>.Create;
   FilterToUI;
-  { Gegen Flackern: die PaintBox fuellt ihre Flaeche selbst (kein Loeschen
-    des Hintergrunds beim Invalidate), und der Reiter zeichnet doppelt
-    gepuffert (nur die PaintBox liegt darauf). }
+  { Against flicker: the PaintBox fills its area itself (no background
+    erase on Invalidate), and the tab paints double-buffered (only the
+    PaintBox lies on it). }
   pbOverview.ControlStyle := pbOverview.ControlStyle + [csOpaque];
   tsUebersicht.DoubleBuffered := True;
-  { Design: eigene Reiterleiste und Trennlinien anlegen, dann die zuletzt
-    gewaehlte Einstellung laden und anwenden }
+  { Theming: create own tab bar and separator lines, then load and apply
+    the last chosen setting }
   FThemeNotifierIndex := -1;
   FTheme := ltSystem;
   try
@@ -503,10 +502,10 @@ begin
     on E: Exception do
       ShowError('Loading recent files', E);
   end;
-  { Nach jedem IDE-Build das gelesene Log automatisch anzeigen }
+  { Show the log read after every IDE build automatically }
   SetCaptureListener(CaptureFinished);
-  { Nur zum Testen: mit debug.showwin nimmt das Fenster Befehle aus
-    debug.cmd an (Design, Reiter, Log laden - siehe README, Diagnose) }
+  { Testing only: with debug.showwin the window accepts commands from
+    debug.cmd (theme, tab, load log - see README, Diagnostics) }
   try
     if FileExists(DebugFile('debug.showwin')) then
     begin
@@ -523,7 +522,7 @@ end;
 destructor TBuildLensFrame.Destroy;
 begin
   CaptureLog('frame destroy');
-  { der Zeitgeber darf waehrend des Abbaus nicht mehr feuern }
+  { the timer must not fire any more during teardown }
   FreeAndNil(FDebugTimer);
   ClearCaptureListener(Self);
   try
@@ -559,15 +558,15 @@ var
 begin
   Base   := IncludeTrailingPathDelimiter(GetEnvironmentVariable('APPDATA'));
   Result := Base + 'BuildLens\recent.ini';
-  { Einmalige Uebernahme aus dem frueheren Namen 'BuildLogStats'.
-    Fehler hier sind egal - dann startet die Liste eben leer. }
+  { One-time migration from the former name 'BuildLogStats'.
+    Errors here do not matter - the list then simply starts empty. }
   if not FileExists(Result) then
   try
     OldIni := Base + 'BuildLogStats\recent.ini';
     if FileExists(OldIni) and ForceDirectories(ExtractFileDir(Result)) then
       Winapi.Windows.CopyFile(PChar(OldIni), PChar(Result), True);
   except
-    { bewusst still: nur Komfort }
+    { deliberately silent: convenience only }
   end;
 end;
 
@@ -706,13 +705,13 @@ begin
   try
     lblStatus.Caption := AWhat + ': ' + E.Message;
   except
-    { Anzeige darf nie selbst durchschlagen }
+    { the display must never propagate an exception itself }
   end;
 end;
 
 procedure TBuildLensFrame.CaptureFinished(Sender: TObject);
 begin
-  { Aus dem Hilfsfenster von BuildLensCapture nach jedem gelesenen Build }
+  { From the helper window of BuildLensCapture after every build read }
   try
     ShowCapturedLog(False);
   except
@@ -723,8 +722,8 @@ end;
 
 procedure TBuildLensFrame.btnFromIDEClick(Sender: TObject);
 begin
-  { Reiter "Erzeugen"/"Build" des Meldungsfensters jetzt lesen
-    (Rueckfall: juengste Log-Datei der Projektgruppe) }
+  { Read the "Build" tab ("Erzeugen" in the German IDE) of the message
+    window now (fallback: newest log file of the project group) }
   try
     if GBuildCapture = nil then
     begin
@@ -750,9 +749,9 @@ begin
 
   if GBuildCapture.Source = csNone then
   begin
-    { Nichts gelesen: alte Anzeige stehen lassen, nur den Grund melden.
-      (Wurde der Reiter gelesen, aber ohne Meldungen, wird das leere
-      Ergebnis gezeigt - Source = csMessageView, Lines leer.) }
+    { Nothing read: keep the old display, just report the reason.
+      (If the tab was read but without messages, the empty result is
+      shown - Source = csMessageView, Lines empty.) }
     if GBuildCapture.Status <> '' then
       lblStatus.Caption := GBuildCapture.Status
     else
@@ -781,7 +780,7 @@ begin
     SetInfo(GBuildCapture.SourceName);
     lblErrorSummary.Caption := Format('%d errors  |  %d warnings  |  %d hints',
       [FStats.TotalErrors, FStats.TotalWarnings, FStats.TotalHints]);
-    { Status: '' oder der Hinweis, warum nur der Rueckfall griff }
+    { status: '' or the hint why only the fallback applied }
     lblStatus.Caption := GBuildCapture.Status;
     if AActivate then
       pgcMain.ActivePage := tsUebersicht;
@@ -796,8 +795,8 @@ begin
   try
     memoLog.Lines.BeginUpdate;
     try
-      { Wie der Parser (TBuildStats.ParseFile): UTF-8 bevorzugen, bei
-        Dekodierfehlern das automatisch erkannte Encoding (BOM/ANSI). }
+      { Like the parser (TBuildStats.ParseFile): prefer UTF-8, on decoding
+        errors the auto-detected encoding (BOM/ANSI). }
       try
         memoLog.Lines.LoadFromFile(AFileName, TEncoding.UTF8);
       except
@@ -815,7 +814,7 @@ begin
     BuildCodeRows;
     ApplySortAndFill;
     PopulateFilterCombos;
-    ResetFilterState;   { sonst blieben Filter und Treffer des vorigen Logs }
+    ResetFilterState;   { otherwise filter and matches of the previous log would remain }
 
     SetInfo(ExtractFileName(AFileName));
     lblErrorSummary.Caption := Format('%d errors  |  %d warnings  |  %d hints',
@@ -839,15 +838,15 @@ begin
 end;
 
 { --------------------------------------------------------------------------- }
-{  Design: System (wie die IDE), Hell, Dunkel                                  }
+{  Theme: System (like the IDE), Light, Dark                                   }
 { --------------------------------------------------------------------------- }
 
 type
-  { Zugriff auf geschuetzte Eigenschaften (Color, Font, ParentBackground) }
+  { access to protected properties (Color, Font, ParentBackground) }
   TControlAccess    = class(TControl);
   TWinControlAccess = class(TWinControl);
 
-  { Meldet dem Frame, dass die IDE ihr Design gewechselt hat ("System"). }
+  { Tells the frame that the IDE has changed its theme ("System"). }
   TLensThemeNotifier = class(TNotifierObject, IOTANotifier, INTAIDEThemingServicesNotifier)
   private
     FFrame: TBuildLensFrame;
@@ -859,12 +858,15 @@ type
 
 const
   THEME_NAMES: array[TLensTheme] of string = ('System', 'Light', 'Dark');
-  { fruehere Werte in settings.ini und debug.cmd (bis die Oberflaeche
-    englisch wurde) - werden beim Lesen weiter verstanden }
+  { former values in settings.ini and debug.cmd (before the UI became
+    English) - still understood when reading }
   THEME_NAMES_OLD: array[TLensTheme] of string = ('System', 'Hell', 'Dunkel');
-  SETTINGS_SECTION = 'Darstellung';
-  SETTINGS_THEME   = 'Design';
-  SETTINGS_HINT    = 'HintCollapsed';   { 0/1: Behebungsvorschlag eingeklappt }
+  SETTINGS_SECTION = 'Appearance';
+  SETTINGS_THEME   = 'Theme';
+  SETTINGS_HINT    = 'HintCollapsed';   { 0/1: fix suggestion collapsed }
+  { former section/key - taken over when reading, removed when saving }
+  SETTINGS_SECTION_OLD = 'Darstellung';
+  SETTINGS_THEME_OLD   = 'Design';
 
 constructor TLensThemeNotifier.Create(AFrame: TBuildLensFrame);
 begin
@@ -883,8 +885,8 @@ begin
 end;
 
 function ThemeFromName(const AName: string; var ATheme: TLensTheme): Boolean;
-{ System/Light/Dark, auch die frueheren Werte Hell/Dunkel; unbekannt:
-  ATheme bleibt, Result False. }
+{ System/Light/Dark, also the former values Hell/Dunkel; unknown:
+  ATheme stays, Result False. }
 var
   T: TLensTheme;
 begin
@@ -911,8 +913,16 @@ begin
   if not FileExists(SettingsIniPath) then Exit;
   Ini := TIniFile.Create(SettingsIniPath);
   try
-    S := Ini.ReadString(SETTINGS_SECTION, SETTINGS_THEME, THEME_NAMES[ltSystem]);
-    FHintCollapsed := Ini.ReadBool(SETTINGS_SECTION, SETTINGS_HINT, False);
+    if Ini.SectionExists(SETTINGS_SECTION) then
+    begin
+      S := Ini.ReadString(SETTINGS_SECTION, SETTINGS_THEME, THEME_NAMES[ltSystem]);
+      FHintCollapsed := Ini.ReadBool(SETTINGS_SECTION, SETTINGS_HINT, False);
+    end
+    else
+    begin
+      S := Ini.ReadString(SETTINGS_SECTION_OLD, SETTINGS_THEME_OLD, THEME_NAMES[ltSystem]);
+      FHintCollapsed := Ini.ReadBool(SETTINGS_SECTION_OLD, SETTINGS_HINT, False);
+    end;
   finally
     Ini.Free;
   end;
@@ -928,13 +938,15 @@ begin
   try
     Ini.WriteString(SETTINGS_SECTION, SETTINGS_THEME, THEME_NAMES[FTheme]);
     Ini.WriteBool(SETTINGS_SECTION, SETTINGS_HINT, FHintCollapsed);
+    if Ini.SectionExists(SETTINGS_SECTION_OLD) then
+      Ini.EraseSection(SETTINGS_SECTION_OLD);
   finally
     Ini.Free;
   end;
 end;
 
 function TBuildLensFrame.AddLine(AParent: TWinControl; AAlign: TAlign): TPanel;
-{ Trennlinie (1 Punkt) am oberen oder unteren Rand von AParent. }
+{ Separator line (1 point) at the top or bottom edge of AParent. }
 begin
   Result := TPanel.Create(Self);
   Result.BevelOuter := bvNone;
@@ -942,7 +954,7 @@ begin
   Result.Height := 1;
   Result.Parent := AParent;
   if AAlign = alBottom then
-    Result.Top := AParent.Height   { unter alles andere }
+    Result.Top := AParent.Height   { below everything else }
   else
     Result.Top := -1;
   Result.Align := AAlign;
@@ -950,14 +962,14 @@ begin
 end;
 
 procedure TBuildLensFrame.BuildChrome;
-{ Was nicht im Formular steht: die eigene Reiterleiste (die Reiter des
-  Reiterfelds selbst werden unsichtbar), Trennlinien, Marken der Listen. }
+{ What is not in the form: the own tab bar (the tabs of the page control
+  itself become invisible), separator lines, badges of the lists. }
 var
   I: Integer;
 begin
   FTabBar := TLensTabBar.Create(Self);
   FTabBar.Parent := Self;
-  FTabBar.Top    := pnlTop.Top + pnlTop.Height;   { unter die Knopfleiste }
+  FTabBar.Top    := pnlTop.Top + pnlTop.Height;   { below the button bar }
   FTabBar.Align  := alTop;
   FTabBar.Pages  := pgcMain;
   pgcMain.TabStop := False;
@@ -968,20 +980,20 @@ begin
   end;
   pgcMain.ActivePage := tsUebersicht;
 
-  { die Hauptaktion je Leiste in der Akzentfarbe }
+  { the main action of each bar in the accent colour }
   btnFromIDE.Primary := True;
   btnFilter.Primary  := True;
 
-  lvCodeResult.BadgeColumn  := 0;   { Kategorie }
+  lvCodeResult.BadgeColumn  := 0;   { category }
   lvCodeResult.OnBadgeColor := BadgeColor;
-  lvCodes.BadgeColumn       := 1;   { Typ }
+  lvCodes.BadgeColumn       := 1;   { type }
   lvCodes.OnBadgeColor      := BadgeColor;
 
-  { der Name des gezeigten Logs steht rechts in der Reiterleiste (in der
-    Knopfleiste war er in schmalen Fenstern abgeschnitten) }
+  { the name of the log shown is on the right of the tab bar (in the
+    button bar it was clipped in narrow windows) }
   lblInfo.Visible := False;
 
-  { Behebungsvorschlag: die Kopfzeile klappt ihn ein und aus }
+  { fix suggestion: the header collapses and expands it }
   lblHintTitle.Cursor  := crHandPoint;
   lblHintTitle.OnClick := HintTitleClick;
   pnlHint.OnClick      := HintTitleClick;
@@ -1001,8 +1013,8 @@ end;
 
 procedure TBuildLensFrame.TabSheetShow(Sender: TObject);
 begin
-  { Seite gewechselt (Klick, Filter aus der Uebersicht, Strg+Tab): die
-    Reiterleiste zeigt den aktiven Reiter }
+  { Page changed (click, filter from the overview, Ctrl+Tab): the
+    tab bar shows the active tab }
   try
     if FTabBar <> nil then
       FTabBar.Invalidate;
@@ -1013,7 +1025,7 @@ begin
 end;
 
 function TBuildLensFrame.BadgeColor(const AText: string; out AColor: TColor): Boolean;
-{ Farbe der Marke in den Listen: Fehler / Warnung / Hinweis. }
+{ Badge colour in the lists: error / warning / hint. }
 const
   ROLES: array[TMessageKind] of TBarRole = (brError, brWarning, brHint);
 var
@@ -1030,10 +1042,10 @@ begin
 end;
 
 function TBuildLensFrame.ResolvePalette: TLensPalette;
-{ Hell/Dunkel: feste Paletten. System: aus den Grundfarben des
-  IDE-Designs abgeleitet - die IDE haelt ihren Stil in
-  IOTAIDEThemingServices; StyleServices der VCL liefert im Plugin den
-  Standardstil von Windows (gemessen: weiss bei dunklem IDE-Design). }
+{ Light/Dark: fixed palettes. System: derived from the base colours of the
+  IDE theme - the IDE keeps its style in IOTAIDEThemingServices; the VCL's
+  StyleServices returns the default Windows style inside the plugin
+  (measured: white with a dark IDE theme). }
 var
   Style:   TCustomStyleServices;
   Theming: IOTAIDEThemingServices;
@@ -1042,7 +1054,7 @@ begin
     ltLight: Exit(LightPalette);
     ltDark:  Exit(DarkPalette);
   end;
-  if FDebugBaseSet then   { nur zum Testen: debug.cmd sysbase=... }
+  if FDebugBaseSet then   { testing only: debug.cmd sysbase=... }
     Exit(MakePalette(FDebugBase[0], FDebugBase[1], FDebugBase[2]));
   Style := nil;
   if Supports(BorlandIDEServices, IOTAIDEThemingServices, Theming)
@@ -1055,9 +1067,9 @@ begin
 end;
 
 procedure TBuildLensFrame.ApplyThemeTo(AParent: TWinControl);
-{ Faerbt alle Steuerelemente unter AParent nach ihrer Rolle. Jedes wird
-  aus den Stil-Haken der IDE genommen (StyleElements leer,
-  csOverrideStylePaint) - gezeichnet wird nur noch mit der Palette. }
+{ Colours all controls under AParent according to their role. Each one is
+  taken out of the IDE style hooks (StyleElements empty,
+  csOverrideStylePaint) - painting uses the palette only. }
 var
   I:    Integer;
   C:    TControl;
@@ -1095,17 +1107,16 @@ begin
     if C is TWinControl then
       TWinControlAccess(C).ParentBackground := False;
     TControlAccess(C).Color := Back;
-    { Schriftfarbe nur, wo die VCL bzw. Windows den Text zeichnet (die
-      selbst gezeichneten nehmen die Palette), und erst im Fenster: eine
-      eigene Schriftfarbe loest ParentFont, und ein Steuerelement mit
-      eigener Schrift wuerde beim Einsetzen ins IDE-Fenster ein zweites
-      Mal auf dessen DPI skaliert (die Standardschrift ist schon in
-      Bildschirm-DPI). }
+    { Font colour only where the VCL or Windows draws the text (the
+      self-drawn ones use the palette), and only once in the window: an
+      own font colour clears ParentFont, and a control with its own font
+      would be scaled a second time to the DPI of the IDE window when
+      inserted (the default font is already in screen DPI). }
     if (Parent <> nil) and ((C is TCustomLabel) or (C is TCustomEdit)
        or (C is TCustomComboBox)) then
       TControlAccess(C).Font.Color := Fore;
     if C is TLabel then
-      TLabel(C).Transparent := False;   { Flaeche in der Farbe der Leiste }
+      TLabel(C).Transparent := False;   { surface in the bar colour }
     ApplyLensPalette(C, @FPal);
     if C is TWinControl then
       ApplyThemeTo(TWinControl(C));
@@ -1113,7 +1124,7 @@ begin
 end;
 
 procedure TBuildLensFrame.ApplyTheme;
-{ Palette des gewaehlten Designs bestimmen und auf alles anwenden. }
+{ Determine the palette of the chosen theme and apply it to everything. }
 var
   Line: TPanel;
 begin
@@ -1136,8 +1147,8 @@ end;
 procedure TBuildLensFrame.SetParent(AParent: TWinControl);
 begin
   inherited;
-  { Im IDE-Fenster angekommen (auch nach An- und Abdocken): jetzt stimmen
-    DPI und Schrift - Design mit Schriftfarben anwenden. }
+  { Arrived in the IDE window (also after docking and undocking): DPI and
+    font are correct now - apply the theme with font colours. }
   if (AParent <> nil) and not (csDestroying in ComponentState) then
   try
     ApplyTheme;
@@ -1149,7 +1160,7 @@ end;
 
 procedure TBuildLensFrame.IDEThemeChanged;
 begin
-  { Aus dem Notifier der IDE: nie eine Ausnahme durchlassen }
+  { From the IDE notifier: never let an exception through }
   try
     if FTheme = ltSystem then
       ApplyTheme;
@@ -1167,8 +1178,8 @@ begin
   if FThemeNotifierIndex >= 0 then Exit;
   if not Supports(BorlandIDEServices, IOTAIDEThemingServices, Theming) then Exit;
   Notifier := TLensThemeNotifier.Create(Self);
-  { eigene Referenz: das Objekt lebt, bis der Frame es loslaesst - auch
-    wenn die IDE ihre Notifier beim Beenden schon vorher freigibt }
+  { own reference: the object lives until the frame releases it - even
+    if the IDE frees its notifiers earlier on shutdown }
   FThemeNotifierRef := Notifier;
   FThemeNotifier := Notifier;
   FThemeNotifierIndex := Theming.AddNotifier(Notifier);
@@ -1185,8 +1196,8 @@ var
   Theming: IOTAIDEThemingServices;
   Index:   Integer;
 begin
-  { erst den Rueckverweis loeschen: danach kann eine Meldung der IDE den
-    Frame nicht mehr erreichen }
+  { clear the back reference first: after that an IDE notification can no
+    longer reach the frame }
   if FThemeNotifier <> nil then
     TLensThemeNotifier(FThemeNotifier).FFrame := nil;
   FThemeNotifier := nil;
@@ -1201,13 +1212,13 @@ begin
 end;
 
 procedure TBuildLensFrame.UpdateThemeButton;
-{ Der Knopf zeigt das aktuelle Design. }
+{ The button shows the current theme. }
 begin
   btnTheme.Caption := 'Theme: ' + THEME_NAMES[FTheme];
 end;
 
 procedure TBuildLensFrame.btnThemeClick(Sender: TObject);
-{ Jeder Klick schaltet weiter: System -> Dark -> Light -> System. }
+{ Every click advances: System -> Dark -> Light -> System. }
 begin
   try
     case FTheme of
@@ -1218,7 +1229,7 @@ begin
     end;
     UpdateThemeButton;
     ApplyTheme;
-    SaveSettings;   { die letzte Wahl gilt beim naechsten Start }
+    SaveSettings;   { the last choice applies at the next start }
   except
     on E: Exception do
       ShowError('Theme', E);
@@ -1226,18 +1237,17 @@ begin
 end;
 
 { --------------------------------------------------------------------------- }
-{  Nur zum Testen: Befehle aus %TEMP%\DelphiBuildBridge\debug.cmd              }
+{  Testing only: commands from %TEMP%\DelphiBuildBridge\debug.cmd              }
 { --------------------------------------------------------------------------- }
 
 procedure TBuildLensFrame.RunDebugCommand(const ALine: string);
-{ Eine Zeile "name=wert": theme=System|Light|Dark (auch Hell/Dunkel),
-  click=<Knopf> (z. B. btnTheme: wie ein Klick, speichert), tab=0..4, load=<Datei>,
-  code=<Meldungscode> (Reiter Code, gefiltert), select=<Zeile der
-  Trefferliste>, hot=/cold=<Komponente> (Maus darueber/weg),
-  drop=<Auswahlfeld> (aufklappen), hint=0|1 (Behebungsvorschlag aus- bzw.
-  eingeklappt), sysbase=<Fenster>,<Leiste>,<Schrift>
-  als RRGGBB (Grundfarben fuer "System" vorgeben; leer = wieder die der
-  IDE). }
+{ One line "name=value": theme=System|Light|Dark (also Hell/Dunkel),
+  click=<button> (e.g. btnTheme: like a click, saves), tab=0..4, load=<file>,
+  code=<message code> (Code tab, filtered), select=<row of the
+  match list>, hot=/cold=<component> (mouse over/away),
+  drop=<combo box> (drop down), hint=0|1 (fix suggestion expanded or
+  collapsed), sysbase=<window>,<bar>,<text>
+  as RRGGBB (set base colours for "System"; empty = the IDE's again). }
 var
   Key, Value: string;
   P, N: Integer;
@@ -1267,7 +1277,7 @@ begin
     begin
       FTheme := T;
       UpdateThemeButton;
-      ApplyTheme;   { ohne Speichern }
+      ApplyTheme;   { without saving }
     end;
   end
   else if Key = 'click' then
@@ -1303,7 +1313,7 @@ begin
   end
   else if Key = 'hint' then
   begin
-    FHintCollapsed := Value = '1';   { ohne Speichern }
+    FHintCollapsed := Value = '1';   { without saving }
     UpdateHintTitle;
     LayoutHintPanel;
   end
@@ -1349,7 +1359,7 @@ begin
 end;
 
 { --------------------------------------------------------------------------- }
-{  Uebersicht: fuenf Balkendiagramme, selbst gezeichnet                        }
+{  Overview: five bar charts, self-drawn                                       }
 { --------------------------------------------------------------------------- }
 
 const
@@ -1380,13 +1390,13 @@ end;
 
 function DrawBarChart(ACanvas: TCanvas; ACell: TRect; const ATitle: string;
   const AItems: TChartItems; const APal: TLensPalette; AHover, APPI: Integer): TArray<TRect>;
-{ Horizontales Balkendiagramm als Karte in ACell: Titel, je Eintrag
-  Beschriftung links (gekuerzt), Balken auf einer Spur, Zahl rechts.
-  Skaliert mit der Zelle. Liefert je gezeigtem Eintrag die Zeile (fuer
-  Klicks). Reicht die Hoehe nicht fuer alle Eintraege in Schrifthoehe,
-  werden nur die ersten gezeigt und rechts im Titel steht, wie viele
-  ("5 von 10"). AHover:
-  hervorgehobene Zeile (-1 = keine). }
+{ Horizontal bar chart as a card in ACell: title, for each entry a
+  label on the left (shortened), bar on a track, number on the right.
+  Scales with the cell. Returns the row of each entry shown (for
+  clicks). If the height is not enough for all entries at font height,
+  only the first ones are shown and the right side of the title says how
+  many ("5 of 10"). AHover:
+  highlighted row (-1 = none). }
 var
   TextH, TitleH, RowH, BarH: Integer;
   LabelW, ValueW, BarMaxW: Integer;
@@ -1410,7 +1420,7 @@ begin
   TextH := ACanvas.TextHeight('Ag');
   TitleH := TextH + S(10);
 
-  { Zeilen nie niedriger als die Schrift (+2) - lieber weniger zeigen }
+  { rows never lower than the font (+2) - rather show fewer }
   Count := Length(AItems);
   Fit := Max(0, (Inner.Height - TitleH) div (TextH + 2));
   Note := '';
@@ -1423,7 +1433,7 @@ begin
   R := Rect(Inner.Left, Inner.Top, Inner.Right, Inner.Top + TitleH - S(4));
   if Note <> '' then
   begin
-    { rechts im Titel, wie viele Eintraege zu sehen sind }
+    { right side of the title: how many entries are visible }
     ACanvas.Font.Color := APal.Muted;
     NoteW := ACanvas.TextWidth(Note);
     DrawTextIn(ACanvas, Note, Rect(R.Right - NoteW, R.Top, R.Right, R.Bottom),
@@ -1443,12 +1453,12 @@ begin
     Exit;
   end;
 
-  if Count = 0 then Exit;   { nicht einmal eine Zeile passt }
+  if Count = 0 then Exit;   { not even one row fits }
   RowH := Min((Inner.Height - TitleH) div Count, Round(TextH * 1.9));
   BarH := Max(3, Min(Round(RowH * 0.5), S(10)));
 
-  { Laengster Balken = groesster Wert ueberhaupt (der erste, absteigend
-    sortiert) - auch wenn nicht alle Eintraege gezeigt werden }
+  { Longest bar = largest value overall (the first, sorted
+    descending) - even if not all entries are shown }
   MaxV := 1;
   LabelW := 0;
   for I := 0 to High(AItems) do
@@ -1463,7 +1473,7 @@ begin
   Y := Inner.Top + TitleH;
   for I := 0 to Count - 1 do
   begin
-    { die Zeile reicht beidseits etwas in den Kartenrand (Hervorhebung) }
+    { the row extends a little into the card margin on both sides (highlight) }
     Row := Rect(Inner.Left - S(6), Y, Inner.Right + S(6), Y + RowH);
     Result[I] := Row;
     ACanvas.Font.Color := APal.WindowText;
@@ -1480,7 +1490,7 @@ begin
     if BarMaxW > S(8) then
     begin
       BarTop := Y + (RowH - BarH) div 2;
-      { Spur ueber die volle Breite, darauf der Balken }
+      { track over the full width, the bar on top of it }
       FillBox(DC, Rect(Inner.Left + LabelW, BarTop, Inner.Left + LabelW + BarMaxW,
         BarTop + BarH), BlendColor(APal.Card, APal.WindowText, 0.07));
       BarW := MulDiv(BarMaxW, AItems[I].Value, MaxV);
@@ -1516,7 +1526,7 @@ begin
 end;
 
 procedure TBuildLensFrame.RefreshOverview;
-{ Nach jedem Neuaufbau der Statistik (Build, Log oeffnen, Leeren). }
+{ After every rebuild of the statistics (build, open log, clear). }
 begin
   FOvHasData := True;
   FOvTotals[mkFehler]  := FStats.TotalErrors;
@@ -1537,7 +1547,7 @@ var
   Area:       TRect;
 
   function Cell(AX1, AY1, AX2, AY2: Double): TRect;
-  { Zelle als Anteil (0..1) der Flaeche, mit Abstand Gap. }
+  { Cell as a fraction (0..1) of the area, with spacing Gap. }
   begin
     Result := Rect(
       Area.Left + Round(W * AX1) + Gap, Area.Top + Round(H * AY1) + Gap,
@@ -1546,7 +1556,7 @@ var
 
   procedure Chart(const ACell: TRect; const ATitle: string;
     const AItems: TChartItems; ATarget: TOvTarget);
-  { Zeichnet ein Diagramm und merkt sich seine Zeilen als Klickziele. }
+  { Draws a chart and remembers its rows as click targets. }
   var
     Rows:  TArray<TRect>;
     Base:  Integer;
@@ -1567,7 +1577,7 @@ var
       Hit.Key    := AItems[I].Text;
       Hit.Value  := AItems[I].Value;
       if ATarget = otKind then
-        Hit.Kind := TMessageKind(I);   { Reihenfolge wie TMessageKind }
+        Hit.Kind := TMessageKind(I);   { order as in TMessageKind }
       FOvHits := FOvHits + [Hit];
     end;
   end;
@@ -1600,12 +1610,12 @@ begin
   Kinds[2].Value := FOvTotals[mkHinweis];
   Kinds[2].Color := FPal.Role[brHint];
 
-  { Fuenf Diagramme. Breit (z. B. unten angedockt): oben drei Drittel,
-    unten zwei Haelften. Sonst: zwei Spalten in zwei Zeilen, darunter die
-    veralteten Symbole ueber die ganze Breite. }
+  { Five charts. Wide (e.g. docked at the bottom): three thirds on top,
+    two halves below. Otherwise: two columns in two rows, below them the
+    deprecated symbols across the full width. }
   Gap  := MulDiv(5, CurrentPPI, 96);
   Area := ARect;
-  Area.Inflate(-Gap, -Gap);   { aussen derselbe Abstand wie zwischen den Karten }
+  Area.Inflate(-Gap, -Gap);   { outer margin same as between the cards }
   W := Area.Width;
   H := Area.Height;
   if W >= H * 1.6 then
@@ -1635,13 +1645,13 @@ begin
 end;
 
 procedure TBuildLensFrame.pbOverviewPaint(Sender: TObject);
-{ Erst in den Puffer, dann in einem Stueck auf den Bildschirm - sonst
-  sieht man beim Neuzeichnen kurz die leere Flaeche (Flackern). }
+{ First into the buffer, then to the screen in one go - otherwise the
+  empty area is briefly visible when repainting (flicker). }
 var
   W, H: Integer;
 begin
-  { Paint-Handler: nie eine Ausnahme in die IDE durchlassen. Hier nur
-    protokollieren - eine Statuszeile zu setzen loeste neues Zeichnen aus. }
+  { Paint handler: never let an exception into the IDE. Only log here -
+    setting a status line would trigger another repaint. }
   try
     W := pbOverview.Width;
     H := pbOverview.Height;
@@ -1659,7 +1669,7 @@ begin
 end;
 
 procedure TBuildLensFrame.InvalidateOverviewRow(AIndex: Integer);
-{ Nur die Zeile neu zeichnen (Hover), ohne den Hintergrund zu loeschen. }
+{ Repaint only the row (hover), without erasing the background. }
 var
   R: TRect;
 begin
@@ -1671,8 +1681,8 @@ begin
 end;
 
 function TBuildLensFrame.OverviewHitAt(X, Y: Integer): Integer;
-{ Index der anklickbaren Zeile unter (X, Y), sonst -1. Zeilen mit 0
-  Meldungen sind nicht anklickbar. }
+{ Index of the clickable row under (X, Y), otherwise -1. Rows with 0
+  messages are not clickable. }
 var
   I: Integer;
 begin
@@ -1699,7 +1709,7 @@ begin
       pbOverview.Cursor := Cur;
     if I <> FOvHover then
     begin
-      { nur die alte und die neue Zeile, nicht die ganze Flaeche }
+      { only the old and the new row, not the whole area }
       InvalidateOverviewRow(FOvHover);
       FOvHover := I;
       InvalidateOverviewRow(FOvHover);
@@ -1741,9 +1751,9 @@ begin
 end;
 
 procedure TBuildLensFrame.NavigateFromOverview(AIndex: Integer; ACombine: Boolean);
-{ Klick: im Reiter "Code" nur danach filtern. Strg+Klick: zum aktuellen
-  Filter hinzunehmen - bei der Art als weitere Art (ODER), sonst als
-  weitere Bedingung (UND). }
+{ Click: filter by it alone in the "Code" tab. Ctrl+click: add to the
+  current filter - for the kind as another kind (OR), otherwise as
+  another condition (AND). }
 var
   Hit: TOvHit;
   F:   TMsgFilter;
@@ -1766,7 +1776,7 @@ begin
     otErrorFile:
       begin
         F.FileName := Hit.Key;
-        { Strg: als weitere Bedingung (UND) zur bisherigen Art }
+        { Ctrl: as another condition (AND) to the existing kind }
         if ACombine then
           F.Kinds := F.Kinds * [mkFehler]
         else
@@ -1774,7 +1784,7 @@ begin
       end;
     otSymbol:
       begin
-        { W1000/W1006 nennen das Symbol in Hochkommas }
+        { W1000/W1006 name the symbol in quotes }
         F.Text := '''' + Hit.Key + '''';
         if not ACombine then
           F.Kinds := [mkWarnung];
@@ -1785,10 +1795,10 @@ begin
 end;
 
 procedure TBuildLensFrame.ShowCodeTabFiltered(const AFilter: TMsgFilter);
-{ Filter setzen und zum Reiter "Code" wechseln - mit angehaltenem
-  Neuzeichnen, damit Liste, Behebungsvorschlag und Reiterwechsel in einem
-  Zug erscheinen statt nacheinander (Flackern). Nur bei sichtbarem
-  Reiterfeld: WM_SETREDRAW TRUE setzt WS_VISIBLE. }
+{ Set the filter and switch to the "Code" tab - with redrawing suspended
+  so that list, fix suggestion and tab change appear in one go instead of
+  one after another (flicker). Only with a visible page control:
+  WM_SETREDRAW TRUE sets WS_VISIBLE. }
 var
   Locked: Boolean;
 begin
@@ -1806,10 +1816,10 @@ begin
         RDW_ERASE or RDW_FRAME or RDW_INVALIDATE or RDW_ALLCHILDREN);
     end;
   end;
-  { Der Reiterwechsel gibt den Fokus sonst dem ersten Feld (Code) und
-    Windows markiert dessen Text. Sinnvoller ist die Trefferliste - aber
-    nur, wenn der Fokus schon in diesem Fenster liegt (nie der IDE den
-    Fokus nehmen). }
+  { Otherwise the tab change gives the focus to the first field (Code) and
+    Windows selects its text. The match list makes more sense - but only
+    if the focus is already in this window (never take the focus away
+    from the IDE). }
   try
     if HandleAllocated and IsChild(Handle, GetFocus) and lvCodeResult.CanFocus then
       lvCodeResult.SetFocus;
@@ -1906,7 +1916,7 @@ begin
     else
     begin
       FSortCol := Column.Index;
-      FSortAsc := Column.Index <> 2;  { Anzahl: Standard absteigend }
+      FSortAsc := Column.Index <> 2;  { count: descending by default }
     end;
     ApplySortAndFill;
   except
@@ -1918,7 +1928,7 @@ end;
 { --------------------------------------------------------------------------- }
 
 procedure FillCombo(ACombo: TComboBox; AValues: TStringList);
-{ '(all)' und danach die Werte (sortiert, ohne Dubletten). }
+{ '(all)' followed by the values (sorted, without duplicates). }
 var
   S: string;
 begin
@@ -1945,7 +1955,7 @@ begin
   if I >= 0 then
     ACombo.ItemIndex := I
   else
-    ACombo.Text := V;   { Maske oder Wert ohne Treffer }
+    ACombo.Text := V;   { mask or value without matches }
 end;
 
 function ComboValue(ACombo: TComboBox): string;
@@ -1983,14 +1993,14 @@ begin
 end;
 
 procedure TBuildLensFrame.ResetFilterState;
-{ Neues Log: alle Meldungen zeigen, Verlauf leeren. }
+{ New log: show all messages, clear the history. }
 begin
   FFilterUndo.Clear;
   ApplyFilter(TMsgFilter.All, False);
 end;
 
 procedure TBuildLensFrame.ApplyFilter(const AFilter: TMsgFilter; ARecord: Boolean);
-{ ARecord: den bisherigen Filter fuer "Rueckgaengig" merken. }
+{ ARecord: remember the previous filter for "Undo". }
 begin
   if ARecord and not AFilter.SameAs(FFilter) then
   begin
@@ -2048,7 +2058,7 @@ begin
   finally
     Hits.Free;
   end;
-  ApplyCodeSort;   { die gewaehlte Sortierung bleibt ueber Filterwechsel }
+  ApplyCodeSort;   { the chosen sort order persists across filter changes }
   memoRawLine.Clear;
   if FStats.Messages.Count = 0 then
     lblCodeCount.Caption := ''
@@ -2078,7 +2088,7 @@ begin
 end;
 
 procedure TBuildLensFrame.UpdateHintTitle;
-{ Kopfzeile des Behebungsvorschlags: Pfeil (zeigt den Zustand) und Code. }
+{ Header of the fix suggestion: arrow (shows the state) and code. }
 begin
   if FHintCollapsed then
     lblHintTitle.Caption := #$25B8' Fix suggestion for ' + FHintCode
@@ -2087,10 +2097,10 @@ begin
 end;
 
 procedure TBuildLensFrame.LayoutHintPanel;
-{ Hoehe des Behebungsvorschlags: eingeklappt nur die Kopfzeile, sonst so
-  viele Zeilen, wie der Text hat - hoechstens ein Drittel des Platzes,
-  den sich Vorschlag und Trefferliste teilen (2 bis 6 Zeilen; darueber
-  rollt der Text). }
+{ Height of the fix suggestion: collapsed only the header, otherwise as
+  many lines as the text has - at most a third of the space shared by
+  suggestion and match list (2 to 6 lines; beyond that the text
+  scrolls). }
 var
   HeaderH, LineH, Lines, MaxLines, Avail: Integer;
 begin
@@ -2108,9 +2118,10 @@ begin
   LineH := Max(1, MemoLineHeight(memoHint));
   Avail := tsCode.ClientHeight - pnlCodeFilter.Height - pnlRawLine.Height;
   MaxLines := EnsureRange((MulDiv(Avail, 34, 100) - HeaderH) div LineH, 2, 6);
-  { Rollbalken nur, wenn der Text nicht ganz passt (ein leerer Balken
-    stoert). Mit Balken umbricht der Text enger: nur umschalten, wenn die
-    Zeilenzahl im jetzigen Zustand die Grenze kreuzt - das pendelt nicht. }
+  { Scroll bar only if the text does not fit completely (an empty bar is
+    distracting). With a bar the text wraps narrower: only toggle when
+    the line count in the current state crosses the limit - that does
+    not oscillate. }
   Lines := memoHint.Lines.Count;
   if (Lines > MaxLines) and (memoHint.ScrollBars = ssNone) then
     memoHint.ScrollBars := ssVertical
@@ -2126,7 +2137,7 @@ begin
     FHintCollapsed := not FHintCollapsed;
     UpdateHintTitle;
     LayoutHintPanel;
-    SaveSettings;   { gilt auch beim naechsten Start }
+    SaveSettings;   { also applies at the next start }
   except
     on E: Exception do
       ShowError('Fix suggestion', E);
@@ -2144,7 +2155,7 @@ begin
 end;
 
 procedure TBuildLensFrame.UpdateHintPanel;
-{ Behebungsvorschlag, wenn alle Treffer denselben Code haben. }
+{ Fix suggestion if all matches have the same code. }
 var
   Code: string;
   Hint: string;
@@ -2166,7 +2177,7 @@ begin
   memoHint.Text := Hint;
   UpdateHintTitle;
   if Hint <> '' then
-    { alTop: beim Wiedereinblenden unter den Filterzeilen einordnen }
+    { alTop: when shown again, place it below the filter rows }
     pnlHint.Top := pnlCodeFilter.Top + pnlCodeFilter.Height;
   pnlHint.Visible      := Hint <> '';
   lblHintTitle.Visible := Hint <> '';
@@ -2174,8 +2185,8 @@ begin
 end;
 
 procedure TBuildLensFrame.ApplyCodeSort;
-{ Spalten: 0 Kategorie, 1 Code, 2 Datei, 3 Zeile, 4 Meldung. Gleichstand:
-  nach Datei, dann Zeile. FCodeSortCol = -1: Reihenfolge des Logs. }
+{ Columns: 0 category, 1 code, 2 file, 3 line, 4 message. Ties:
+  by file, then line. FCodeSortCol = -1: log order. }
 var
   SortCol: Integer;
   SortAsc: Boolean;
@@ -2253,8 +2264,8 @@ end;
 
 procedure TBuildLensFrame.cmbFilterSelect(Sender: TObject);
 begin
-  { Auswahl aus der Liste (Code oder Datei) filtert sofort; Getipptes
-    erst mit Enter oder "Filtern". }
+  { A selection from the list (code or file) filters immediately; typed
+    text only with Enter or "Filter". }
   if FUpdatingUI then Exit;
   try
     ApplyFilter(UIToFilter);
@@ -2313,8 +2324,8 @@ begin
 end;
 
 procedure TBuildLensFrame.lvCodesDblClick(Sender: TObject);
-{ Reiter "Fehlercodes": Doppelklick filtert im Reiter "Code" nach dem
-  Code (Strg: zum aktuellen Filter hinzu). }
+{ "Error codes" tab: double click filters by the code in the "Code" tab
+  (Ctrl: add to the current filter). }
 var
   F: TMsgFilter;
 begin
@@ -2368,8 +2379,8 @@ begin
 end;
 
 procedure TBuildLensFrame.miRestrictClick(Sender: TObject);
-{ Kontextmenue der Trefferliste: den aktuellen Filter um Datei (Tag 1),
-  Code (Tag 2) oder Art (Tag 3) der gewaehlten Meldung einengen. }
+{ Context menu of the match list: narrow the current filter by file
+  (Tag 1), code (Tag 2) or kind (Tag 3) of the selected message. }
 var
   Msg: TBuildMessage;
   F:   TMsgFilter;
@@ -2403,7 +2414,7 @@ begin
 end;
 
 { --------------------------------------------------------------------------- }
-{  IDE-Navigation                                                              }
+{  IDE navigation                                                              }
 { --------------------------------------------------------------------------- }
 
 function TBuildLensFrame.FindFileInProjectGroup(const AFileName: string): string;
@@ -2495,7 +2506,7 @@ begin
     Exit;
   end;
   Line := AMsg.Line;
-  if Line < 1 then Line := 1;   { Meldung ohne Position }
+  if Line < 1 then Line := 1;   { message without position }
 
   FullPath := FindFileInProjectGroup(AMsg.FileName);
   if FullPath = '' then
@@ -2529,8 +2540,8 @@ begin
   lvCodes.Items.Clear;
   SetLength(FCodeRows, 0);
   FStats.Clear;
-  { Filter zuruecksetzen; mit leerer Statistik leert das auch Trefferliste,
-    Zaehler und Behebungsvorschlag. }
+  { Reset the filter; with empty statistics this also clears the match list,
+    counters and fix suggestion. }
   cmbCode.Items.Clear;
   cmbFile.Items.Clear;
   ResetFilterState;
@@ -2538,7 +2549,7 @@ begin
   lblStatus.Caption  := '';
   memoRawLine.Clear;
   RefreshOverview;
-  FOvHasData := False;   { leerer Zustand: Hinweistext statt Nullbalken }
+  FOvHasData := False;   { empty state: hint text instead of zero bars }
   pbOverview.Invalidate;
 end;
 

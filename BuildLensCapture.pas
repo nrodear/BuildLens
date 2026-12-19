@@ -1,87 +1,87 @@
 unit BuildLensCapture;
 
 {
-  Liest nach jedem Build in der IDE das Build-Log - so wie reDelphix
-  (Vorlage: StaticCodeAnalyserIDE\uIDECompilerMessages.pas, Stufe 2).
+  Reads the build log after every build in the IDE - the way reDelphix does
+  (template: StaticCodeAnalyserIDE\uIDECompilerMessages.pas, stage 2).
 
-  WEG: Die ToolsAPI kann Meldungen nur schreiben, nicht lesen; MSBuild-Builds
-  der IDE schreiben keine Log-Datei. Also wird der Reiter "Erzeugen"/"Build"
-  des Meldungsfensters gelesen.
+  APPROACH: The ToolsAPI can only write messages, not read them; the IDE's
+  MSBuild builds write no log file. So the "Build" tab ("Erzeugen" in the
+  German IDE) of the message window is read.
 
-  1. WAHL - OHNE ZWISCHENABLAGE (RTTI, gemessen D12): je Reiter ein Baum
-     TBetterHintWindowVirtualDrawTree "MessageTreeViewN"; seine Basisklasse
-     TZombieTestableVirtualDrawTree hat die oeffentliche Funktion
-     ZombieGetText(Node, Column) - dieselbe Zeile wie "Kopieren". Ueber RTTI
-     werden GetFirst/GetNext/GetNodeLevel/ZombieGetText gerufen. Der Baum des
-     Build-Reiters: IOTAMessageServices.GetGroup('Build'/'Erzeugen'/...)
-     liefert den Namen, die Reiterleiste (TTabSet "MessageGroups") dessen
-     Index N, der Baum heisst MessageTreeViewN (passt der Text nicht, werden
-     die anderen Baeume geprueft). Kein Umschalten, kein Fokuswechsel, keine
-     Ablage - darum auch waehrend F9/Debuggen sofort.
+  1ST CHOICE - WITHOUT CLIPBOARD (RTTI, measured D12): one tree per tab,
+     TBetterHintWindowVirtualDrawTree "MessageTreeViewN"; its base class
+     TZombieTestableVirtualDrawTree has the public function
+     ZombieGetText(Node, Column) - the same line as "Copy". GetFirst/
+     GetNext/GetNodeLevel/ZombieGetText are called via RTTI. The tree of
+     the Build tab: IOTAMessageServices.GetGroup('Build'/'Erzeugen'/...)
+     yields the name, the tab bar (TTabSet "MessageGroups") its index N,
+     the tree is called MessageTreeViewN (if the text does not match, the
+     other trees are checked). No tab switching, no focus change, no
+     clipboard - so it works immediately even during F9/debugging.
 
-  2. WAHL - ZWISCHENABLAGE (nur wenn RTTI fehlt, z. B. nach IDE-Update):
-    1. ShowMessageView(Build-Gruppe) - den Build-Reiter nach vorn holen;
-    2. im Lokalmenue des TMessageViewForm die Eintraege EditSelectAll und
-       EditCopyItem klicken (nur ueber den Komponentennamen -
-       sprachunabhaengig);
-    3. Text aus der Zwischenablage - nur, was die IDE dabei wirklich
-       geschrieben hat (geschachtelt: Ablage vorher geleert; ohne Klammer:
-       GetClipboardSequenceNumber vorher/nachher);
-    4. Ansicht zuruecksetzen: Markierung des Baums aufheben (ClearSelection
-       ueber RTTI), vorher aktiven Reiter wieder zeigen, Andock-Seite
-       zuruecksetzen, vorher unsichtbare Ansicht wieder verbergen, Fokus
-       zurueckgeben - sofort und noch einmal ueber eine gepostete Nachricht.
-     Nach einem Build (nicht beim Knopf) nur, wenn die IDE Vordergrund-
-     fenster ist und kein Debug-Prozess laeuft (sonst verschoben, bis das
-     gilt - Timer) und wenn die Ablage keinem anderen Programm mit eigenen
-     Formaten/grossen Daten gehoert (sonst Datei-Rueckfall).
-  Der Text fuellt Lines; danach werden die VS-Code-Bruecke geschrieben und
-  der Abnehmer (das Toolfenster, SetCaptureListener) benachrichtigt.
+  2ND CHOICE - CLIPBOARD (only if RTTI is missing, e.g. after an IDE update):
+    1. ShowMessageView(build group) - bring the Build tab to the front;
+    2. in the context menu of the TMessageViewForm click the items
+       EditSelectAll and EditCopyItem (by component name only -
+       language independent);
+    3. text from the clipboard - only what the IDE really wrote
+       (nested: clipboard emptied beforehand; without bracket:
+       GetClipboardSequenceNumber before/after);
+    4. restore the view: clear the tree selection (ClearSelection via
+       RTTI), show the previously active tab again, restore the dock
+       page, hide a previously invisible view again, give focus back -
+       immediately and once more via a posted message.
+     After a build (not on the button) only if the IDE is the foreground
+     window and no debug process is running (otherwise deferred until that
+     holds - timer) and if the clipboard does not belong to another program
+     with its own formats/large data (otherwise file fallback).
+  The text fills Lines; then the VS Code bridge is written and the
+  listener (the tool window, SetCaptureListener) is notified.
 
-  ZWISCHENABLAGE (nur 2. Wahl): vor dem Kopieren werden ALLE Formate gesichert und danach
-  zurueckgespielt (HGLOBAL-Formate als Bytes, CF_ENHMETAFILE als Kopie;
-  reine GDI-/Privat-Handles lassen sich nicht kopieren). Damit die Kopie
-  nicht im Zwischenablage-Verlauf (Win+V) landet, haelt der Leser die Ablage
-  SELBST offen (Vcl.Clipbrd.Clipboard.Open), waehrend die IDE kopiert: die
-  IDE schreibt ueber dasselbe TClipboard-Objekt (vcl-Laufzeitpaket), ihr
-  Open/Close schachtelt nur, und erst unser Close macht die Aenderung
-  sichtbar - dann schon mit dem zurueckgespielten Inhalt und den Markern
+  CLIPBOARD (2nd choice only): before copying, ALL formats are saved and
+  restored afterwards (HGLOBAL formats as bytes, CF_ENHMETAFILE as a copy;
+  pure GDI/private handles cannot be copied). So that the copy does not end
+  up in the clipboard history (Win+V), the reader keeps the clipboard open
+  ITSELF (Vcl.Clipbrd.Clipboard.Open) while the IDE copies: the IDE writes
+  through the same TClipboard object (vcl runtime package), its Open/Close
+  only nests, and only our Close makes the change visible - by then with
+  the restored content and the markers
   'ExcludeClipboardContentFromMonitorProcessing',
-  'CanIncludeInClipboardHistory'=0 und 'CanUploadToCloudClipboard'=0.
-  Kopiert die IDE an TClipboard vorbei, folgt ein zweiter Versuch ohne
-  Klammer ('plain'), bei dem die Kopie im Verlauf landen KANN.
+  'CanIncludeInClipboardHistory'=0 and 'CanUploadToCloudClipboard'=0.
+  If the IDE copies bypassing TClipboard, a second attempt without the
+  bracket ('plain') follows, in which the copy MAY end up in the history.
 
-  ZEITPUNKT: IOTACompileNotifier. Im Notifier wird nichts gelesen -
-  ProjectGroupCompileFinished (bzw. ProjectCompileFinished ohne Gruppe)
-  postet nur eine Nachricht an ein eigenes Hilfsfenster; gelesen wird, wenn
-  die IDE ihre Nachrichtenschleife wieder erreicht. Clean und Hintergrund-
-  Compile (crOTABackground) lesen nichts (die Bruecke meldet sie trotzdem).
+  TIMING: IOTACompileNotifier. Nothing is read in the notifier -
+  ProjectGroupCompileFinished (or ProjectCompileFinished without a group)
+  only posts a message to a private helper window; reading happens when
+  the IDE reaches its message loop again. Clean and background compile
+  (crOTABackground) read nothing (the bridge reports them anyway).
 
-  FEHLT ETWAS (IDE-Update benennt Reiter/Menueeintraege um): sichtbar
-  melden, nie still - Status (Statuszeile im Toolfenster), OutputDebugString
-  (Praefix 'BuildLens') und einmal je IDE-Sitzung eine Titelzeile in
-  der eigenen Gruppe 'BuildLens' des Meldungsfensters.
+  IF SOMETHING IS MISSING (an IDE update renames tabs/menu items): report
+  visibly, never silently - status (status line in the tool window),
+  OutputDebugString (prefix 'BuildLens') and once per IDE session a title
+  line in the message window's own group 'BuildLens'.
 
-  RUECKFALL: scheitert das Lesen, wird die juengste *.log-/*.all-Datei in
-  den Verzeichnissen der Projektgruppe geladen - nur eine, die nach dem
-  Start des letzten Builds geschrieben wurde (sonst kaeme ein altes Log mit
-  fremden Fehlern). Wurde der Reiter gelesen, enthaelt aber keine
-  Compiler-Ausgabe, gibt es ein leeres Ergebnis und keinen Rueckfall.
+  FALLBACK: if reading fails, the newest *.log/*.all file in the
+  directories of the project group is loaded - only one written after the
+  start of the last build (otherwise an old log with unrelated errors would
+  show up). If the tab was read but contains no compiler output, the
+  result is empty and there is no fallback.
 
-  DIAGNOSE: liegt %TEMP%\DelphiBuildBridge\debug.on, geht jede CaptureLog-
-  Zeile zusaetzlich nach debug.log, und vor jedem Lesen wird der Aufbau des
-  Meldungsfensters samt RTTI der Baeume dort protokolliert. debug.nortti
-  schaltet die 1. Wahl ab (Test der Zwischenablage).
+  DIAGNOSTICS: if %TEMP%\DelphiBuildBridge\debug.on exists, every
+  CaptureLog line also goes to debug.log, and before every read the
+  structure of the message window including the RTTI of the trees is
+  logged there. debug.nortti disables the 1st choice (clipboard test).
 
-  VS-CODE-BRUECKE (%TEMP%\DelphiBuildBridge): build.log (Lines) und zuletzt
-  build.status - dessen Existenz heisst fuer den VS-Code-Task "fertig".
+  VS CODE BRIDGE (%TEMP%\DelphiBuildBridge): build.log (Lines) and last
+  build.status - its existence means "done" to the VS Code task.
 
-  ABBAU (UnregisterBuildCapture): Notifier ab, Hilfsfenster weg (damit
-  verfallen gepostete Nachrichten), Leser frei. Die finalization ist nur
-  das Netz.
+  TEARDOWN (UnregisterBuildCapture): remove notifier, destroy helper window
+  (so posted messages expire), free reader. The finalization is only the
+  safety net.
 
-  Jeder Einstieg aus der IDE (Notifier, WndProc) faengt alle Ausnahmen -
-  eine entwischte Ausnahme reisst bds.exe mit.
+  Every entry point from the IDE (notifier, WndProc) catches all
+  exceptions - an escaped exception takes bds.exe down with it.
 }
 
 interface
@@ -108,12 +108,12 @@ type
     FResult:      TOTACompileResult;
     FGroupActive: Boolean;
     FSkipRead:    Boolean;   { Clean }
-    FReported:    Boolean;   { Titelzeile im Meldungsfenster schon gezeigt }
-    FPreferPlain: Boolean;   { geschachteltes Kopieren hat nie Text geliefert }
-    FFocusWnd:    HWND;      { Fokus vor dem Lesen (WM_RESTORE_FOCUS) }
-    FBuildStart:  TDateTime; { Start des letzten Builds, 0 = keiner gesehen }
-    FDeferred:    Boolean;   { Lesen nach dem Build wartet auf die IDE (Timer) }
-    FReadHow:     string;    { 'RTTI' / 'clipboard' - fuer das Protokoll }
+    FReported:    Boolean;   { title line already shown in the message window }
+    FPreferPlain: Boolean;   { nested copying has never produced text }
+    FFocusWnd:    HWND;      { focus before reading (WM_RESTORE_FOCUS) }
+    FBuildStart:  TDateTime; { start of the last build, 0 = none seen }
+    FDeferred:    Boolean;   { reading after the build waits for the IDE (timer) }
+    FReadHow:     string;    { 'RTTI' / 'clipboard' - for the log }
 
     procedure WndProc(var AMsg: TMessage);
     procedure ReadAfterBuild;
@@ -135,42 +135,42 @@ type
     constructor Create;
     destructor Destroy; override;
 
-    { aus dem Notifier }
+    { from the notifier }
     procedure GroupStarted(AMode: TOTACompileMode);
     procedure ProjectStarted(AMode: TOTACompileMode);
     procedure Finished(AResult: TOTACompileResult; AGroup: Boolean);
 
-    { Liest den Build-Reiter jetzt (auch per Knopf im Toolfenster); scheitert
-      das, Rueckfall auf die juengste Log-Datei. True = ein Ergebnis liegt
-      vor (Source <> csNone; Lines kann leer sein, wenn der Reiter gelesen
-      wurde, aber keine Compiler-Ausgabe hatte). AAfterBuild: Ausfall
-      zusaetzlich einmal je Sitzung im Meldungsfenster melden, Zwischen-
-      ablage nur unter Bedingungen (siehe Kopf). Nur im IDE-Hauptthread. }
+    { Reads the Build tab now (also via the button in the tool window); if
+      that fails, falls back to the newest log file. True = a result is
+      available (Source <> csNone; Lines can be empty if the tab was read
+      but had no compiler output). AAfterBuild: additionally report a
+      failure once per session in the message window, use the clipboard
+      only under conditions (see header). IDE main thread only. }
     function ReadNow(AAfterBuild: Boolean = False): Boolean;
-    { Nur der Rueckfall: juengste *.log/*.all der Projektgruppe laden, die
-      nicht aelter als AMinAge ist (0 = jede). }
+    { Fallback only: load the newest *.log/*.all of the project group that
+      is not older than AMinAge (0 = any). }
     function ScanForLogFile(AMinAge: TDateTime = 0): Boolean;
 
     property Lines:      TStringList    read FLines;
-    property FoundFile:  string         read FFoundFile;   { Rueckfall-Datei }
+    property FoundFile:  string         read FFoundFile;   { fallback file }
     property Source:     TCaptureSource read FSource;
-    property SourceName: string         read FSourceName;  { fuer die Anzeige }
-    property Status:     string         read FStatus;      { '' = ok, sonst Hinweis/Fehler }
+    property SourceName: string         read FSourceName;  { for display }
+    property Status:     string         read FStatus;      { '' = ok, otherwise hint/error }
   end;
 
 var
   GBuildCapture: TBuildCapture = nil;
 
-{ Anmelden/Abbauen (idempotent). }
+{ Register/teardown (idempotent). }
 procedure RegisterBuildCapture;
 procedure UnregisterBuildCapture;
 
-{ Ein Abnehmer (das Toolfenster) wird nach jedem gelesenen Build gerufen.
-  ClearCaptureListener loescht nur, wenn AOwner der eingetragene ist. }
+{ A listener (the tool window) is called after every build that was read.
+  ClearCaptureListener only clears if AOwner is the registered one. }
 procedure SetCaptureListener(const AEvent: TNotifyEvent);
 procedure ClearCaptureListener(AOwner: TObject);
 
-{ Debug-Ausgabe mit Praefix 'BuildLens ' (OutputDebugString). }
+{ Debug output with prefix 'BuildLens ' (OutputDebugString). }
 procedure CaptureLog(const AText: string);
 
 implementation
@@ -181,18 +181,18 @@ uses
   BuildLensParser;
 
 const
-  WM_READ_MESSAGES  = WM_USER + 1;  { eigenes Hilfsfenster - Wert frei }
+  WM_READ_MESSAGES  = WM_USER + 1;  { private helper window - value is arbitrary }
   WM_RESTORE_FOCUS  = WM_USER + 2;
-  DEFER_TIMER_ID    = 1;            { verschobenes Lesen nach dem Build }
+  DEFER_TIMER_ID    = 1;            { deferred reading after the build }
   DEFER_INTERVAL_MS = 1000;
   MESSAGE_VIEW_FORM = 'TMessageViewForm';
   MESSAGE_TREE_PART = 'MessageTreeView';
   OWN_GROUP         = 'BuildLens';
-  { Gemessen D12+D13 (reDelphix Stufe 0); weitere Namen nur nach Messung. }
+  { Measured D12+D13 (reDelphix stage 0); add more names only after measuring. }
   SELECT_ALL_NAMES : array[0..1] of string = ('EditSelectAll', 'MVSelectAll');
   COPY_NAMES       : array[0..1] of string = ('EditCopyItem', 'MVCopyItem');
-  { Gruppenname des Build-Reiters: API-Name, dazu Beschriftungen je
-    IDE-Sprache. }
+  { Group name of the Build tab: API name, plus captions per
+    IDE language. }
   BUILD_GROUP_NAMES : array[0..3] of string = ('Build', 'Erzeugen',
     'Construire', 'Compilar');
 
@@ -201,30 +201,30 @@ type
 
   TSavedClipFormat = record
     Format: UINT;
-    Data:   TBytes;        { HGLOBAL-Formate }
-    Emf:    HENHMETAFILE;  { CF_ENHMETAFILE (eigene Kopie), sonst 0 }
+    Data:   TBytes;        { HGLOBAL formats }
+    Emf:    HENHMETAFILE;  { CF_ENHMETAFILE (own copy), otherwise 0 }
   end;
 
-  { Eine Andock-Seite ueber dem Meldungsfenster (Eigenschaft ActivePage). }
+  { A dock page above the message window (property ActivePage). }
   TPageSnap = record
     Host: TControl;
     Page: TObject;
   end;
 
-  { Die Ansicht vor dem Lesen. Gilt nur innerhalb von Capture -
-    Objektverweise ueberleben keinen Nachrichtenumlauf; nach aussen geht
-    nur FocusWnd (ein Fenster-Handle, IsWindow prueft es). }
+  { The view before reading. Only valid within Capture - object
+    references do not survive a message round trip; only FocusWnd goes
+    outside (a window handle, checked with IsWindow). }
   TViewSnapshot = record
     FormExisted: Boolean;
     WasVisible:  Boolean;
-    TabHolder:   TWinControl;  { Reiterleiste ('Tabs' + 'TabIndex'), nil = keine }
+    TabHolder:   TWinControl;  { tab bar ('Tabs' + 'TabIndex'), nil = none }
     TabIndex:    Integer;
-    TabCaption:  string;       { Beschriftung des aktiven Reiters }
+    TabCaption:  string;       { caption of the active tab }
     Pages:       TArray<TPageSnap>;
     FocusWnd:    HWND;
   end;
 
-  { Der Notifier haelt nur die Weiterleitung; Zustand liegt im Leser. }
+  { The notifier only forwards; state lives in the reader. }
   TCompileWatch = class(TInterfacedObject, IOTACompileNotifier)
   public
     procedure ProjectCompileStarted(const Project: IOTAProject; Mode: TOTACompileMode);
@@ -234,11 +234,11 @@ type
   end;
 
 var
-  GWatch:      IOTACompileNotifier = nil;  { haelt den Notifier am Leben }
+  GWatch:      IOTACompileNotifier = nil;  { keeps the notifier alive }
   GWatchIndex: Integer = -1;
   GListener:   TNotifyEvent = nil;
 
-{ ---- Debug-Ausgabe, Abnehmer ---- }
+{ ---- Debug output, listener ---- }
 
 function BridgeDir: string;
 begin
@@ -246,8 +246,8 @@ begin
 end;
 
 procedure CaptureLog(const AText: string);
-{ Zusaetzlich in %TEMP%\DelphiBuildBridge\debug.log, solange dort eine
-  Datei debug.on liegt (Fehlersuche ohne Debug-Viewer). }
+{ Additionally in %TEMP%\DelphiBuildBridge\debug.log as long as a file
+  debug.on exists there (troubleshooting without a debug viewer). }
 var
   Dir: string;
 begin
@@ -258,7 +258,7 @@ begin
       TFile.AppendAllText(TPath.Combine(Dir, 'debug.log'),
         FormatDateTime('hh:nn:ss.zzz ', Now) + AText + sLineBreak, TEncoding.UTF8);
   except
-    { Protokoll darf nie stoeren }
+    { logging must never get in the way }
   end;
 end;
 
@@ -273,10 +273,10 @@ begin
     GListener := nil;
 end;
 
-{ ---- Zwischenablage (nur bei offener Ablage aufrufen) ---- }
+{ ---- Clipboard (call only while the clipboard is open) ---- }
 
 function IsHandleFormat(AFormat: UINT): Boolean;
-{ Formate, deren Daten kein HGLOBAL mit Bytes sind. }
+{ Formats whose data is not an HGLOBAL with bytes. }
 begin
   Result := (AFormat = CF_BITMAP) or (AFormat = CF_PALETTE)
     or (AFormat = CF_METAFILEPICT) or (AFormat = CF_OWNERDISPLAY)
@@ -327,8 +327,8 @@ begin
         Result := Result + [Item];
       end;
     end;
-    { Handle-Formate (CF_BITMAP, ...) bildet Windows aus CF_DIB bzw.
-      CF_ENHMETAFILE selbst nach. }
+    { Windows synthesizes handle formats (CF_BITMAP, ...) from CF_DIB or
+      CF_ENHMETAFILE itself. }
     Format := EnumClipboardFormats(Format);
   end;
 end;
@@ -361,14 +361,14 @@ begin
   if Assigned(P) and (Length(AData) > 0) then
     Move(AData[0], P^, Length(AData));
   GlobalUnlock(H);
-  { Bei Erfolg gehoert der Block der Ablage, sonst uns. }
+  { On success the block belongs to the clipboard, otherwise to us. }
   if SetClipboardData(AFormat, H) = 0 then
     GlobalFree(H);
 end;
 
 procedure PutHistoryMarkers;
-{ Verlauf (Win+V), Cloud-Ablage und Ablage-Beobachter sollen den
-  zurueckgespielten Inhalt nicht noch einmal aufnehmen. }
+{ History (Win+V), cloud clipboard and clipboard monitors should not pick
+  up the restored content again. }
 var
   Zero: TBytes;
 begin
@@ -386,7 +386,7 @@ begin
   for I := 0 to High(ASaved) do
     if ASaved[I].Emf <> 0 then
     begin
-      { Bei Erfolg gehoert die Kopie der Ablage. }
+      { On success the copy belongs to the clipboard. }
       if SetClipboardData(CF_ENHMETAFILE, ASaved[I].Emf) <> 0 then
         ASaved[I].Emf := 0;
     end
@@ -420,10 +420,10 @@ begin
   end;
 end;
 
-{ ---- Meldungsfenster ---- }
+{ ---- Message window ---- }
 
 function FindBuildGroup(out AGroup: IOTAMessageGroup): Boolean;
-{ Die Gruppe des Build-Reiters, ohne etwas umzuschalten. }
+{ The group of the Build tab, without switching anything. }
 var
   Services: IOTAMessageServices;
   Name:     string;
@@ -508,13 +508,13 @@ end;
 
 function TreeNodesText(ATree: TWinControl; out AText: string;
   AMaxNodes: Integer): string;
-{ Text aller Knoten des Baums OHNE Zwischenablage und ohne die Ansicht zu
-  aendern. Der Baum der IDE ist ein TVirtualDrawTree (kein ContentToText);
-  die IDE-Klasse TZombieTestableVirtualDrawTree hat aber die oeffentliche
-  Funktion ZombieGetText(Node, Column) - dieselbe Zeile, die "Kopieren"
-  liefert. Durchlaufen wird mit GetFirst/GetNext (alle Knoten, auch
-  eingeklappte Kinder; Kinder eingerueckt), alles ueber RTTI, weil die Units
-  intern sind. AMaxNodes <= 0 = alle. '' = gelesen, sonst der Grund. }
+{ Text of all nodes of the tree WITHOUT the clipboard and without changing
+  the view. The IDE's tree is a TVirtualDrawTree (no ContentToText); but
+  the IDE class TZombieTestableVirtualDrawTree has the public function
+  ZombieGetText(Node, Column) - the same line that "Copy" yields. The
+  traversal uses GetFirst/GetNext (all nodes, including collapsed
+  children; children indented), everything via RTTI because the units are
+  internal. AMaxNodes <= 0 = all. '' = read, otherwise the reason. }
 const
   NODE_LIMIT = 200000;
 var
@@ -543,7 +543,7 @@ begin
      or not (MText.ReturnType.TypeKind in [tkUString, tkWString, tkLString, tkString])
      or not Assigned(MText.GetParameters[1].ParamType) then
     Exit('ZombieGetText has an unexpected signature');
-  { NoColumn (-1): der Baum hat keine Kopfspalten. }
+  { NoColumn (-1): the tree has no header columns. }
   ColArg := TValue.FromOrdinal(MText.GetParameters[1].ParamType.Handle, -1);
   Limit := AMaxNodes;
   if (Limit <= 0) or (Limit > NODE_LIMIT) then
@@ -572,7 +572,7 @@ begin
 end;
 
 procedure DumpMessageView(AForm: TCustomForm);
-{ Nur bei debug.on: Aufbau des Meldungsfensters und die RTTI der Baeume. }
+{ Only with debug.on: structure of the message window and the RTTI of the trees. }
 var
   Ctx:      TRttiContext;
   Services: IOTAMessageServices;
@@ -693,7 +693,7 @@ begin
     end;
 end;
 
-{ ---- Ansicht zuruecksetzen ---- }
+{ ---- Restore view ---- }
 
 function HasProp(AObj: TObject; const AName: string; AKind: TTypeKind): Boolean;
 var
@@ -704,9 +704,9 @@ begin
 end;
 
 function FindTabHolder(AParent: TWinControl; ADepth: Integer): TWinControl;
-{ Die Reiterleiste des Meldungsfensters: ein Steuerelement mit den
-  veroeffentlichten Eigenschaften Tabs (TStrings) und TabIndex - TTabSet
-  und TTabControl haben beide; welches die IDE nimmt, ist intern. }
+{ The tab bar of the message window: a control with the published
+  properties Tabs (TStrings) and TabIndex - TTabSet and TTabControl both
+  have them; which one the IDE uses is internal. }
 var
   I:     Integer;
   Child: TControl;
@@ -746,7 +746,7 @@ begin
       if (Result.TabIndex >= 0) and (Result.TabIndex < Tabs.Count) then
         Result.TabCaption := Tabs[Result.TabIndex];
     end;
-    { Angedockt: die Seite eines Andock-Reiters darueber (ActivePage). }
+    { Docked: the page of a dock tab above it (ActivePage). }
     P := AForm.Parent;
     while Assigned(P) do
     begin
@@ -765,9 +765,9 @@ begin
 end;
 
 function ClearTreeSelection(ATree: TWinControl): string;
-{ '' = Markierung aufgehoben, sonst der Grund. Der Baum der IDE ist ein
-  VirtualTree; seine Unit ist intern, darum ueber RTTI und nur die Form
-  ohne Parameter. }
+{ '' = selection cleared, otherwise the reason. The IDE's tree is a
+  VirtualTree; its unit is internal, hence via RTTI and only the overload
+  without parameters. }
 var
   Ctx: TRttiContext;
   T:   TRttiType;
@@ -787,8 +787,8 @@ end;
 
 procedure CollectTrees(AParent: TWinControl; var AList: TArray<TWinControl>;
   ADepth: Integer);
-{ Alle Meldungsbaeume (einer je Reiter). Showing taugt nicht zur Auswahl -
-  gemessen D12: bei sichtbarem Fenster melden ALLE Baeume Showing. }
+{ All message trees (one per tab). Showing is useless for selection -
+  measured D12: with the window visible, ALL trees report Showing. }
 var
   I:     Integer;
   Child: TControl;
@@ -806,9 +806,9 @@ begin
 end;
 
 function FindBuildTree(AForm: TCustomForm; const AGroupName: string): TWinControl;
-{ Der Baum des Reiters AGroupName: Objects[] der Reiterleiste, wenn sie ihn
-  traegt, sonst MessageTreeView<Reiterindex> (gemessen D12: Reiter
-  "Erzeugen" = Index 0 = MessageTreeView0), bei nur einem Baum dieser. }
+{ The tree of tab AGroupName: Objects[] of the tab bar if it carries it,
+  otherwise MessageTreeView<tab index> (measured D12: tab "Build"/
+  "Erzeugen" = index 0 = MessageTreeView0), with only one tree that one. }
 var
   Holder: TWinControl;
   Tabs:   TStrings;
@@ -855,9 +855,9 @@ begin
 end;
 
 function IdeBusyElsewhere(out AReason: string): Boolean;
-{ Darf das Lesen ueber die Zwischenablage (Reiter umschalten, Fokus) jetzt
-  laufen? Nicht, wenn die IDE nicht Vordergrundfenster ist oder ein
-  Debug-Prozess laeuft (F9: das Programm startet gerade). }
+{ May reading via the clipboard (switching tabs, focus) run now? Not if
+  the IDE is not the foreground window or a debug process is running
+  (F9: the program is just starting). }
 var
   Wnd: HWND;
   Pid: DWORD;
@@ -886,11 +886,10 @@ begin
 end;
 
 function ClipboardSafeForAutoRead(out AReason: string): Boolean;
-{ Nach einem Build (nicht beim Knopf): die Ablage nur anfassen, wenn sie
-  der IDE gehoert oder nur schlichten, kleinen Text haelt. Sonst gingen
-  beim Sichern/Zurueckspielen Excel-Kopierbereich, OLE-Daten, Explorer-
-  Ausschneiden usw. verloren, und verzoegert gerenderte Office-Formate
-  bremsen. }
+{ After a build (not on the button): only touch the clipboard if it
+  belongs to the IDE or holds only plain, small text. Otherwise saving/
+  restoring would lose an Excel copy range, OLE data, Explorer cut etc.,
+  and delay-rendered Office formats slow things down. }
 const
   MAX_FOREIGN_TEXT = 1024 * 1024;
 var
@@ -900,8 +899,8 @@ var
   H:      THandle;
 begin
   AReason := '';
-  { Gehoert sie der IDE selbst, darf sie benutzt werden; ohne Besitzer oder
-    mit fremdem Besitzer entscheiden die Formate. }
+  { If it belongs to the IDE itself, it may be used; without an owner or
+    with a foreign owner the formats decide. }
   Owner := GetClipboardOwner;
   if Owner <> 0 then
   begin
@@ -942,8 +941,8 @@ end;
 
 function RestoreView(const ASnap: TViewSnapshot; AForm: TCustomForm;
   ATree: TWinControl; const ABuildGroup: string): string;
-{ Schritt 4 ohne den Fokus (den gibt Capture zurueck). Liefert, was griff -
-  fuer die Debug-Ausgabe. Jeder Teil einzeln abgesichert. }
+{ Step 4 without the focus (Capture returns that). Returns what worked -
+  for the debug output. Every part is guarded individually. }
 var
   Parts:    TArray<string>;
   Services: IOTAMessageServices;
@@ -1082,7 +1081,7 @@ end;
 
 destructor TBuildCapture.Destroy;
 begin
-  { Fenster zuerst: gepostete, noch nicht gelesene Nachrichten verfallen. }
+  { Window first: posted, not yet processed messages expire. }
   if FWnd <> 0 then
   begin
     StopDeferral;
@@ -1097,7 +1096,7 @@ end;
 procedure TBuildCapture.NoteBuildStart;
 begin
   FBuildStart := Now;
-  { Ein noch wartendes Lesen gilt dem alten Build - der neue liest selbst. }
+  { A still pending read belongs to the old build - the new one reads itself. }
   StopDeferral;
 end;
 
@@ -1134,7 +1133,7 @@ end;
 
 procedure TBuildCapture.ProjectStarted(AMode: TOTACompileMode);
 begin
-  { Einzelprojekt (Umschalt+F9 ohne Gruppen-Build): hier selbst merken. }
+  { Single project (Shift+F9 without a group build): remember it here. }
   if not FGroupActive then
   begin
     FSkipRead := AMode = cmOTAClean;
@@ -1143,8 +1142,8 @@ begin
 end;
 
 procedure TBuildCapture.Finished(AResult: TOTACompileResult; AGroup: Boolean);
-{ Ohne Gruppe liest das Projekt-Ende, mit Gruppe erst ihr Ende - sonst
-  wuerde nach jedem Projekt einer Gruppe einmal gelesen. }
+{ Without a group the project end reads, with a group only the group's
+  end - otherwise there would be one read after every project of a group. }
 begin
   if AGroup then
     FGroupActive := False
@@ -1153,7 +1152,7 @@ begin
   FResult := AResult;
   if FSkipRead or (AResult = crOTABackground) then
   begin
-    { Nichts lesen, aber der VS-Code-Task wartet auf build.status. }
+    { Read nothing, but the VS Code task waits for build.status. }
     CaptureLog(IfThen(FSkipRead, 'skip clean', 'skip background compile'));
     WriteBridgeResult(AResult, False);
     Exit;
@@ -1199,9 +1198,9 @@ begin
 end;
 
 procedure TBuildCapture.ReadAfterBuild;
-{ Jeder Schritt einzeln abgesichert: Bruecke und Abnehmer laufen auch,
-  wenn das Lesen scheitert - nur nicht, solange es verschoben ist (dann
-  ruft DeferralTick spaeter noch einmal). }
+{ Every step guarded individually: bridge and listener run even if
+  reading fails - just not while it is deferred (then DeferralTick calls
+  again later). }
 begin
   try
     ReadNow(True);
@@ -1229,9 +1228,9 @@ begin
 end;
 
 procedure TBuildCapture.RestoreFocusLate;
-{ Zweiter Versuch: hatte vor dem Lesen ein Fenster dieses Threads den
-  Fokus und hat ihn jetzt ein anderes, bekommt er ihn zurueck. Ein
-  inzwischen zerstoertes oder verborgenes Fenster nicht. }
+{ Second attempt: if a window of this thread had the focus before reading
+  and another one has it now, it gets it back. Not a window that has since
+  been destroyed or hidden. }
 var
   Wnd:  HWND;
   Ctrl: TWinControl;
@@ -1248,8 +1247,8 @@ begin
 end;
 
 procedure TBuildCapture.ReportFailure(const AReason: string);
-{ Einmal je IDE-Sitzung eine Titelzeile in der eigenen Gruppe des
-  Meldungsfensters - sichtbar auch bei geschlossenem Toolfenster. }
+{ Once per IDE session a title line in the message window's own group -
+  visible even when the tool window is closed. }
 var
   Services: IOTAMessageServices;
   Group:    IOTAMessageGroup;
@@ -1272,9 +1271,9 @@ begin
 end;
 
 function TBuildCapture.ReadByRtti(out AText: string): string;
-{ 1. Wahl (siehe Kopf): Baum des Build-Reiters ueber RTTI lesen - ohne
-  Umschalten, Fokus oder Zwischenablage. '' = gelesen (AText kann leer
-  sein: Reiter ohne Inhalt), sonst der Grund fuer den Rueckfall. }
+{ 1st choice (see header): read the tree of the Build tab via RTTI -
+  without switching tabs, focus or clipboard. '' = read (AText can be
+  empty: tab without content), otherwise the reason for the fallback. }
 var
   Group: IOTAMessageGroup;
   Form:  TCustomForm;
@@ -1303,9 +1302,9 @@ begin
       Exit('');
     end;
   end;
-  { Zuordnung Reiter -> Baum unsicher (Reiter geschlossen/neu geordnet):
-    die anderen Baeume pruefen, aber nur einen mit IDE-Build-Ausgabe
-    nehmen (Projektrahmen oder [dccNN ...]-Zeile). }
+  { Tab -> tree mapping uncertain (tab closed/reordered): check the
+    other trees, but only take one with IDE build output (project frame
+    or [dccNN ...] line). }
   Trees := nil;
   CollectTrees(Form, Trees, 0);
   for Other in Trees do
@@ -1318,7 +1317,7 @@ begin
     end;
   if Assigned(Tree) then
   begin
-    { Gelesen - der Reiter hat nur keine Compiler-Ausgabe. }
+    { Read - the tab just has no compiler output. }
     CaptureLog('rtti read ' + Tree.Name + ' (no compiler output)');
     Exit('');
   end;
@@ -1326,8 +1325,8 @@ begin
 end;
 
 function TBuildCapture.Capture(out AText: string; out AFailure: string): Boolean;
-{ Schritte 1-4 aus dem Kopf. False mit AFailure <> '' = Ausfall (sichtbar
-  melden); False mit AFailure = '' = voruebergehend (Ablage belegt). }
+{ Steps 1-4 from the header. False with AFailure <> '' = failure (report
+  visibly); False with AFailure = '' = temporary (clipboard busy). }
 var
   Snap:      TViewSnapshot;
   Form:      TCustomForm;
@@ -1338,8 +1337,8 @@ begin
   AText := '';
   AFailure := '';
   FGroupName := '';
-  { Der Zustand VOR dem Umschalten; die Ansicht kann noch nie erzeugt
-    worden sein (Form nil). }
+  { The state BEFORE switching; the view may never have been
+    created (Form nil). }
   Snap := TakeViewSnapshot(FindFormByClass(MESSAGE_VIEW_FORM));
   PrevFocus := Screen.ActiveControl;
   if not ShowBuildGroup(FGroupName) then
@@ -1360,9 +1359,8 @@ begin
   finally
     CaptureLog('view: ' + RestoreView(Snap, Form, Tree, FGroupName));
     SafeFocus(PrevFocus);
-    { Die IDE kann den Fokus nach ShowMessageView noch spaeter
-      verschieben: ein zweites Mal, wenn sie ihre Nachrichtenschleife
-      erreicht. }
+    { The IDE may move the focus even later after ShowMessageView:
+      a second time when it reaches its message loop. }
     FFocusWnd := Snap.FocusWnd;
     if (FFocusWnd <> 0) and (FWnd <> 0) then
       PostMessage(FWnd, WM_RESTORE_FOCUS, 0, 0);
@@ -1371,8 +1369,8 @@ end;
 
 function TBuildCapture.CopyShownTab(AForm: TCustomForm; out AText: string;
   out AFailure: string; out ATree: TWinControl): Boolean;
-{ Schritte 2-3 auf dem schon gezeigten Build-Reiter. ATree: der Baum, den
-  Schritt 4 entmarkiert (nil, wenn keiner gefunden wurde). }
+{ Steps 2-3 on the Build tab already shown. ATree: the tree that step 4
+  deselects (nil if none was found). }
 var
   Menu:      TPopupMenu;
   SelectAll: TMenuItem;
@@ -1387,7 +1385,7 @@ begin
   ATree := nil;
   Menu := PopupMenuOf(AForm);
   if Assigned(Menu) and Assigned(Menu.OnPopup) then
-    Menu.OnPopup(Menu);  { die IDE schaltet die Eintraege in OnPopup }
+    Menu.OnPopup(Menu);  { the IDE enables/disables the items in OnPopup }
   SelectAll := nil;
   CopyItem := nil;
   if Assigned(Menu) then
@@ -1402,8 +1400,8 @@ begin
   end;
 
   ATree := FindBuildTree(AForm, FGroupName);
-  { Beide Eintraege wirken auf den fokussierten Baum; den Fokus gibt
-    Capture zurueck. }
+  { Both items act on the focused tree; Capture gives the focus
+    back. }
   SafeFocus(ATree);
   for Mode := Low(TClipMode) to High(TClipMode) do
   begin
@@ -1415,7 +1413,7 @@ begin
       on E: Exception do
       begin
         CaptureLog('clipboard busy: ' + E.Message);
-        Exit;  { voruebergehend, keine Titelzeile }
+        Exit;  { temporary, no title line }
       end;
     end;
     Saved := nil;
@@ -1423,9 +1421,9 @@ begin
       Saved := SaveClipboardFormats;
       if Mode = cmPlain then
       begin
-        { Ohne Klammer: die IDE oeffnet die Ablage selbst. Ob sie wirklich
-          geschrieben hat, sagt nur die Folgenummer der Ablage - sonst
-          gaelte der alte Inhalt als Build-Log. }
+        { Without bracket: the IDE opens the clipboard itself. Only the
+          clipboard sequence number tells whether it really wrote -
+          otherwise the old content would count as the build log. }
         Seq := GetClipboardSequenceNumber;
         Clipboard.Close;
         try
@@ -1441,15 +1439,15 @@ begin
       end
       else
       begin
-        { Geschachtelt: erst leeren - was danach an Text da ist, hat die
-          IDE geschrieben. }
+        { Nested: empty first - whatever text is there afterwards was
+          written by the IDE. }
         EmptyClipboard;
         try
           SelectAll.Click;
           CopyItem.Click;
         except
-          { Kopiert die IDE an TClipboard vorbei, kann ihr Oeffnen der
-            offenen Ablage scheitern - dann der Weg ohne Klammer. }
+          { If the IDE copies bypassing TClipboard, its opening of the
+            already open clipboard may fail - then the path without bracket. }
           on E: Exception do
             CaptureLog('nested copy raised ' + E.ClassName + ': ' + E.Message);
         end;
@@ -1472,8 +1470,8 @@ end;
 
 function TBuildCapture.ReadNow(AAfterBuild: Boolean): Boolean;
 const
-  FILE_TOLERANCE = 2 / SecsPerDay;  { Zeitstempel-Aufloesung der Dateien }
-  NO_START_AGE   = 10 / MinsPerDay; { Build-Ende ohne gesehenen Start }
+  FILE_TOLERANCE = 2 / SecsPerDay;  { timestamp resolution of the files }
+  NO_START_AGE   = 10 / MinsPerDay; { build end without a seen start }
 var
   Text:    string;
   Failure: string;
@@ -1493,10 +1491,10 @@ begin
 
   DumpMessageView(FindFormByClass(MESSAGE_VIEW_FORM));
 
-  { 1. Wahl: RTTI - ohne Ablage, ohne Fokus, darum auch waehrend F9 }
+  { 1st choice: RTTI - no clipboard, no focus, so also during F9 }
   try
     if FileExists(TPath.Combine(BridgeDir, 'debug.nortti')) then
-      Why := 'RTTI disabled (debug.nortti)'   { nur zum Testen der 2. Wahl }
+      Why := 'RTTI disabled (debug.nortti)'   { only for testing the 2nd choice }
     else
       Why := ReadByRtti(Text);
   except
@@ -1511,8 +1509,9 @@ begin
   else
   begin
     CaptureLog('rtti read failed: ' + Why);
-    { 2. Wahl: Zwischenablage. Nach dem Build nur, wenn die IDE vorn ist
-      und nichts debuggt (sonst spaeter) und die Ablage es vertraegt. }
+    { 2nd choice: clipboard. After the build only if the IDE is in front
+      and nothing is being debugged (otherwise later) and the clipboard
+      allows it. }
     if AAfterBuild and IdeBusyElsewhere(Reason) then
     begin
       StartDeferral;
@@ -1550,8 +1549,8 @@ begin
       FormatDateTime('hh:nn:ss', Now);
     if not LooksLikeCompilerOutput(FLines) then
     begin
-      { Gelesen, nur ohne Compiler-Ausgabe: leeres Ergebnis zeigen, KEIN
-        Datei-Rueckfall (eine alte Log-Datei braechte fremde Meldungen). }
+      { Read, just without compiler output: show an empty result, NO
+        file fallback (an old log file would bring unrelated messages). }
       FLines.Clear;
       FStatus := Format('Tab "%s" contains no compiler output', [FGroupName]);
     end;
@@ -1560,8 +1559,8 @@ begin
     Exit(True);
   end;
 
-  { Rueckfall: juengste Log-Datei der Projektgruppe - nur eine, die nach dem
-    Start des letzten Builds geschrieben wurde. }
+  { Fallback: newest log file of the project group - only one written after
+    the start of the last build. }
   try
     if FBuildStart > 0 then
       MinAge := FBuildStart - FILE_TOLERANCE
@@ -1585,11 +1584,11 @@ begin
   Result := FSource <> csNone;
 end;
 
-{ ---- Rueckfall: Log-Datei suchen ---- }
+{ ---- Fallback: find log file ---- }
 
 procedure TBuildCapture.CollectProjectDirs;
-{ Projektgruppenverzeichnis, das darueber und die Verzeichnisse jedes
-  Projekts der Gruppe. }
+{ Project group directory, the one above it and the directories of every
+  project of the group. }
 var
   ModSvc:    IOTAModuleServices;
   ProjGroup: IOTAProjectGroup;
@@ -1624,7 +1623,7 @@ var
   I:    Integer;
 begin
   Result := '';
-  { Nur Dateien ab AMinAge (0 = jede): aeltere gehoeren zu frueheren Builds. }
+  { Only files from AMinAge on (0 = any): older ones belong to earlier builds. }
   Best   := AMinAge;
   for I := 0 to FProjectDirs.Count - 1 do
   begin
@@ -1656,7 +1655,7 @@ begin
   Found := FindNewestLogFile(AMinAge);
   if Found <> '' then
   begin
-    { UTF-8 versuchen, bei Dekodierfehler Auto-Encoding (nie hart UTF-8) }
+    { Try UTF-8, on decoding error auto-detect the encoding (never hard UTF-8) }
     try
       FLines.LoadFromFile(Found, TEncoding.UTF8);
     except
@@ -1670,11 +1669,11 @@ begin
 end;
 
 { --------------------------------------------------------------------------- }
-{  VS-Code-Bruecke: Ergebnis + Log in %TEMP%\DelphiBuildBridge ablegen         }
+{  VS Code bridge: store result + log in %TEMP%\DelphiBuildBridge              }
 {                                                                              }
-{  Der VS-Code-Task loescht build.status/build.log, triggert den Build per     }
-{  Tastendruck und wartet auf das Wiederauftauchen von build.status.           }
-{  build.status wird ZULETZT geschrieben -> dessen Existenz heisst "fertig".   }
+{  The VS Code task deletes build.status/build.log, triggers the build via    }
+{  a keystroke and waits for build.status to reappear.                        }
+{  build.status is written LAST -> its existence means "done".                }
 { --------------------------------------------------------------------------- }
 
 procedure TBuildCapture.WriteBridgeResult(AResult: TOTACompileResult;
@@ -1688,13 +1687,13 @@ begin
     if not TDirectory.Exists(Dir) then
       TDirectory.CreateDirectory(Dir);
 
-    { 1) Log zuerst schreiben (Clean/Hintergrund: leer) }
+    { 1) Write the log first (clean/background: empty) }
     if AWithLog then
       FLines.SaveToFile(TPath.Combine(Dir, 'build.log'), TEncoding.UTF8)
     else
       TFile.WriteAllText(TPath.Combine(Dir, 'build.log'), '', TEncoding.UTF8);
 
-    { 2) Status zuletzt -> Existenz signalisiert dem Task "Build fertig" }
+    { 2) Status last -> its existence signals "build done" to the task }
     case AResult of
       crOTASucceeded:  Status := 'SUCCEEDED';
       crOTAFailed:     Status := 'FAILED';
@@ -1708,11 +1707,11 @@ begin
       TEncoding.UTF8);
   except
     on E: Exception do
-      CaptureLog('bridge ' + E.Message);   { die Bruecke stoert den Build nie }
+      CaptureLog('bridge ' + E.Message);   { the bridge never disturbs the build }
   end;
 end;
 
-{ ---- Anmeldung ---- }
+{ ---- Registration ---- }
 
 procedure RegisterBuildCapture;
 var
@@ -1732,8 +1731,8 @@ begin
 end;
 
 procedure UnregisterBuildCapture;
-{ Reihenfolge: erst den Notifier abmelden (die IDE gibt ihre Referenz
-  frei), dann unsere loesen, dann Leser samt Fenster. }
+{ Order: first unregister the notifier (the IDE releases its reference),
+  then release ours, then the reader including its window. }
 var
   Services: IOTACompileServices;
 begin
@@ -1756,7 +1755,7 @@ end;
 initialization
 
 finalization
-  { Netz fuer den Fall, dass der Abbau ueber BuildLensIDEWin nie lief. }
+  { Safety net in case the teardown via BuildLensIDEWin never ran. }
   UnregisterBuildCapture;
 
 end.

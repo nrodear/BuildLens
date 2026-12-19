@@ -1,8 +1,8 @@
 unit BuildLensIDEWin;
 
 {
-  INTACustomDockableForm-Implementierung.
-  Kapselt das TBuildLensFrame in ein dockbares IDE-Toolfenster.
+  INTACustomDockableForm implementation.
+  Wraps the TBuildLensFrame in a dockable IDE tool window.
 }
 
 interface
@@ -65,7 +65,7 @@ begin
   end;
   NTASvc270.RegisterDockableForm(GDockHelper);
 
-  { Build-Log nach jedem IDE-Build lesen (Notifier + Hilfsfenster) }
+  { Read the build log after every IDE build (notifier + helper window) }
   RegisterBuildCapture;
 end;
 
@@ -73,7 +73,7 @@ procedure UnregisterBuildLensWindow;
 var
   NTASvc270: INTAServices270;
 begin
-  { Notifier ab, Hilfsfenster weg, Leser frei - auch ohne Dock-Helfer }
+  { Remove notifier, destroy helper window, free reader - even without dock helper }
   UnregisterBuildCapture;
 
   if GDockHelper = nil then Exit;
@@ -119,8 +119,8 @@ end;
 procedure TBuildLensDockHelper.FrameCreated(AFrame: TCustomFrame);
 begin
   FFrame := AFrame as TBuildLensFrame;
-  { Der Frame folgt der Fenstergroesse (sonst bleibt er 800 px breit und
-    wird rechts abgeschnitten - die Uebersicht skaliert mit ihm). }
+  { The frame follows the window size (otherwise it stays 800 px wide and
+    is clipped on the right - the overview scales with it). }
   try
     AFrame.Align := alClient;
   except
@@ -131,7 +131,7 @@ end;
 
 function TBuildLensDockHelper.GetIdentifier: string;
 begin
-  Result := 'BuildLens.IDEFenster';
+  Result := 'BuildLens.IDEWindow';
 end;
 
 function TBuildLensDockHelper.GetMenuActionList: TCustomActionList;
@@ -163,7 +163,8 @@ begin
 end;
 
 const
-  CSection = 'BuildLens.IDEFenster';
+  CSection     = 'BuildLens.IDEWindow';
+  CSectionOld  = 'BuildLens.IDEFenster';  { earlier key, still read as fallback }
 
 procedure TBuildLensDockHelper.LoadWindowState(Desktop: TCustomIniFile;
   const Section: string);
@@ -173,10 +174,14 @@ begin
   if FFrame = nil then Exit;
   F := GetParentForm(FFrame);
   if F = nil then Exit;
-  F.Left   := Desktop.ReadInteger(Section, CSection + '.Left',   F.Left);
-  F.Top    := Desktop.ReadInteger(Section, CSection + '.Top',    F.Top);
-  F.Width  := Desktop.ReadInteger(Section, CSection + '.Width',  F.Width);
-  F.Height := Desktop.ReadInteger(Section, CSection + '.Height', F.Height);
+  F.Left   := Desktop.ReadInteger(Section, CSection + '.Left',
+    Desktop.ReadInteger(Section, CSectionOld + '.Left', F.Left));
+  F.Top    := Desktop.ReadInteger(Section, CSection + '.Top',
+    Desktop.ReadInteger(Section, CSectionOld + '.Top', F.Top));
+  F.Width  := Desktop.ReadInteger(Section, CSection + '.Width',
+    Desktop.ReadInteger(Section, CSectionOld + '.Width', F.Width));
+  F.Height := Desktop.ReadInteger(Section, CSection + '.Height',
+    Desktop.ReadInteger(Section, CSectionOld + '.Height', F.Height));
 end;
 
 procedure TBuildLensDockHelper.SaveWindowState(Desktop: TCustomIniFile;

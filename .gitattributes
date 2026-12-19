@@ -1,7 +1,7 @@
-# Zeilenenden normalisieren; Standard automatisch erkennen
+# Normalize line endings; detect automatically by default
 * text=auto
 
-# Delphi-Quell- und Projektdateien: im Working Tree CRLF (Windows-Toolchain)
+# Delphi source and project files: CRLF in the working tree (Windows toolchain)
 *.pas   text eol=crlf
 *.dpk   text eol=crlf
 *.dpr   text eol=crlf
@@ -13,7 +13,7 @@
 *.rc    text eol=crlf
 *.md    text eol=crlf
 
-# Binärdateien
+# Binary files
 *.res binary
 *.bpl binary
 *.dcu binary

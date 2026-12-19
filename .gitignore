@@ -2,7 +2,7 @@
 # Delphi / RAD Studio – BuildLens
 # ---------------------------------------------------------------------------
 
-# Compiler-/Build-Ausgabe
+# Compiler/build output
 *.dcu
 *.o
 *.obj
@@ -18,7 +18,7 @@
 *.lib
 *.a
 
-# Plattform-Ausgabeverzeichnisse
+# Platform output directories
 Win32/
 Win64/
 Win64x/
@@ -30,7 +30,7 @@ Android64/
 iOSDevice64/
 iOSSimulator/
 
-# IDE-/Benutzer-spezifische Dateien (werden regeneriert)
+# IDE/user-specific files (regenerated)
 *.local
 *.identcache
 *.delphilsp.json
@@ -39,14 +39,14 @@ iOSSimulator/
 *.stat
 *.skincfg
 
-# IDE-Backups / Recovery
+# IDE backups / recovery
 __history/
 __recovery/
 *.~*
 
-# Sonstiges
+# Miscellaneous
 *.zip
 modules/
 
-# Analyse-Werkzeuge
+# Analysis tools
 .scannerwork/
