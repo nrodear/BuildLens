@@ -12,6 +12,10 @@ In addition, after every build the plugin writes a **bridge to VS Code**
 (`%TEMP%\DelphiBuildBridge`), so that a VS Code task can trigger an IDE build
 and wait for the result.
 
+![BuildLens overview: messages by kind, top message codes, deprecated symbols and files](docs/overview.png)
+
+More screenshots: [Screenshots](#screenshots)
+
 ---
 
 ## How it works
@@ -192,6 +196,17 @@ shown on the right of the tab bar.
 After a build or *Open log* the window shows the *Overview*; the filter is then
 set to "all messages".
 
+### Screenshots
+
+| | |
+|---|---|
+| **Overview** – clickable bar charts<br>![Overview tab](docs/overview.png) | **Code** – combinable filters and fuzzy text search<br>![Code tab](docs/code.png) |
+| **Statistics** – formatted report<br>![Statistics tab](docs/statistics.png) | **Error codes** – all codes with count and description<br>![Error codes tab](docs/error-codes.png) |
+| **Raw log** – the unmodified build log<br>![Raw log tab](docs/raw-log.png) | |
+
+The messages in the screenshots come from a German IDE; BuildLens shows them as
+the compiler wrote them.
+
 ### Filtering
 
 | Where | Action | Effect |
@@ -371,6 +386,7 @@ BuildLens/
 ├─ BuildLens.dproj      Project file
 ├─ BuildLens.res        Version resource
 ├─ BuildLens*.pas / .dfm     Sources
+├─ docs/                     Screenshots used in this README
 ├─ installer/
 │  ├─ BuildLensSetup.iss     Inno Setup script
 │  └─ README_Installer.md    How to build the setup
