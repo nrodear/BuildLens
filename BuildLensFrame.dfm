@@ -76,7 +76,15 @@ object BuildLensFrame: TBuildLensFrame
         Top = 0
         Width = 792
         Height = 435
+        Hint =
+          'Klick: im Reiter Code danach filtern  |  Strg+Klick: zum aktuell' +
+          'en Filter hinzuf'#252'gen'
         Align = alClient
+        ParentShowHint = False
+        ShowHint = True
+        OnMouseLeave = pbOverviewMouseLeave
+        OnMouseMove = pbOverviewMouseMove
+        OnMouseUp = pbOverviewMouseUp
         OnPaint = pbOverviewPaint
       end
     end
@@ -86,7 +94,7 @@ object BuildLensFrame: TBuildLensFrame
         Left = 0
         Top = 0
         Width = 792
-        Height = 33
+        Height = 62
         Align = alTop
         BevelOuter = bvNone
         TabOrder = 0
@@ -98,32 +106,127 @@ object BuildLensFrame: TBuildLensFrame
           Caption = 'Code:'
         end
         object lblCodeCount: TLabel
-          Left = 244
-          Top = 9
+          Left = 540
+          Top = 38
           Width = 3
           Height = 15
+        end
+        object lblFileFilter: TLabel
+          Left = 146
+          Top = 9
+          Width = 30
+          Height = 15
+          Caption = 'Datei:'
+        end
+        object lblTextFilter: TLabel
+          Left = 364
+          Top = 9
+          Width = 24
+          Height = 15
+          Caption = 'Text:'
         end
         object cmbCode: TComboBox
           Left = 44
           Top = 5
-          Width = 100
+          Width = 92
           Height = 23
+          Hint = 'Code, auch als Maske (z. B. W10*)'
+          ParentShowHint = False
+          ShowHint = True
           TabOrder = 0
-          OnChange = cmbCodeChange
+          OnKeyPress = FilterKeyPress
+          OnSelect = cmbFilterSelect
+        end
+        object cmbFile: TComboBox
+          Left = 182
+          Top = 5
+          Width = 172
+          Height = 23
+          Hint = 'Dateiname, auch als Maske (z. B. u*.pas)'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 1
+          OnKeyPress = FilterKeyPress
+          OnSelect = cmbFilterSelect
+        end
+        object edtText: TEdit
+          Left = 394
+          Top = 5
+          Width = 180
+          Height = 23
+          Hint = 'Meldungstext enth'#228'lt ... (Enter filtert)'
+          ParentShowHint = False
+          ShowHint = True
+          TabOrder = 2
+          TextHint = 'Meldungstext enth'#228'lt ...'
+          OnKeyPress = FilterKeyPress
+        end
+        object chkFehler: TCheckBox
+          Left = 8
+          Top = 37
+          Width = 60
+          Height = 17
+          Caption = 'Fehler'
+          Checked = True
+          State = cbChecked
+          TabOrder = 3
+          OnClick = chkKindClick
+        end
+        object chkWarnung: TCheckBox
+          Left = 72
+          Top = 37
+          Width = 84
+          Height = 17
+          Caption = 'Warnungen'
+          Checked = True
+          State = cbChecked
+          TabOrder = 4
+          OnClick = chkKindClick
+        end
+        object chkHinweis: TCheckBox
+          Left = 160
+          Top = 37
+          Width = 74
+          Height = 17
+          Caption = 'Hinweise'
+          Checked = True
+          State = cbChecked
+          TabOrder = 5
+          OnClick = chkKindClick
         end
         object btnFilter: TButton
-          Left = 152
-          Top = 5
-          Width = 80
+          Left = 244
+          Top = 34
+          Width = 70
           Height = 23
           Caption = 'Filtern'
-          TabOrder = 1
+          TabOrder = 6
           OnClick = btnFilterClick
+        end
+        object btnUndoFilter: TButton
+          Left = 320
+          Top = 34
+          Width = 90
+          Height = 23
+          Caption = 'R'#252'ckg'#228'ngig'
+          Enabled = False
+          TabOrder = 7
+          OnClick = btnUndoFilterClick
+        end
+        object btnResetFilter: TButton
+          Left = 416
+          Top = 34
+          Width = 110
+          Height = 23
+          Caption = 'Filter aufheben'
+          Enabled = False
+          TabOrder = 8
+          OnClick = btnResetFilterClick
         end
       end
       object pnlHint: TPanel
         Left = 0
-        Top = 33
+        Top = 62
         Width = 792
         Height = 110
         Align = alTop
@@ -191,14 +294,18 @@ object BuildLensFrame: TBuildLensFrame
       end
       object lvCodeResult: TListView
         Left = 0
-        Top = 143
+        Top = 172
         Width = 792
-        Height = 225
+        Height = 196
         Align = alClient
         Columns = <
           item
             Caption = 'Kategorie'
             Width = 70
+          end
+          item
+            Caption = 'Code'
+            Width = 60
           end
           item
             Caption = 'Dateiname'
@@ -215,6 +322,7 @@ object BuildLensFrame: TBuildLensFrame
         GridLines = True
         ReadOnly = True
         RowSelect = True
+        PopupMenu = mnuResult
         TabOrder = 1
         ViewStyle = vsReport
         OnColumnClick = lvCodeResultColumnClick
@@ -275,8 +383,12 @@ object BuildLensFrame: TBuildLensFrame
         ReadOnly = True
         RowSelect = True
         TabOrder = 0
+        Hint = 'Doppelklick: im Reiter Code nach diesem Code filtern'
+        ParentShowHint = False
+        ShowHint = True
         ViewStyle = vsReport
         OnColumnClick = lvCodesColumnClick
+        OnDblClick = lvCodesDblClick
       end
     end
     object tsRohlog: TTabSheet
@@ -348,5 +460,32 @@ object BuildLensFrame: TBuildLensFrame
   object mnuRecent: TPopupMenu
     Left = 756
     Top = 4
+  end
+  object mnuResult: TPopupMenu
+    OnPopup = mnuResultPopup
+    Left = 700
+    Top = 4
+    object miOnlyFile: TMenuItem
+      Tag = 1
+      Caption = 'Nur diese Datei'
+      OnClick = miRestrictClick
+    end
+    object miOnlyCode: TMenuItem
+      Tag = 2
+      Caption = 'Nur dieser Code'
+      OnClick = miRestrictClick
+    end
+    object miOnlyKind: TMenuItem
+      Tag = 3
+      Caption = 'Nur diese Art'
+      OnClick = miRestrictClick
+    end
+    object miResultSep: TMenuItem
+      Caption = '-'
+    end
+    object miOpenInEditor: TMenuItem
+      Caption = 'Im Editor '#246'ffnen'
+      OnClick = miOpenInEditorClick
+    end
   end
 end

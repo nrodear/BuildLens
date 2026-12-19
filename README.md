@@ -121,11 +121,35 @@ warum ggf. nur der Rückfall griff; rechts stehen die Zählungen.
 
 | Tab | Inhalt |
 |---|---|
-| Übersicht | vier Balkendiagramme (2×2, skalieren mit dem Fenster): Meldungen nach Art (Fehler rot, Warnungen gelb, Hinweise grün), Top 10 Meldungscodes, Top 10 Dateien, Top 10 veraltete Symbole (W1000/W1006); Farben je für helles und dunkles IDE-Design |
+| Übersicht | vier Balkendiagramme (2×2, skalieren mit dem Fenster): Meldungen nach Art (Fehler rot, Warnungen gelb, Hinweise grün), Top 10 Meldungscodes, Top 10 Dateien, Top 10 veraltete Symbole (W1000/W1006); Farben je für helles und dunkles IDE-Design. Jede Zeile ist anklickbar (siehe [Filtern](#filtern)) |
+| Code | Meldungen mit kombinierbarem Filter (Art, Code, Datei, Text); zeigt Trefferliste, Rohzeile und – wenn alle Treffer denselben Code haben – den Behebungsvorschlag |
 | Statistik | Aufbereiteter Report (Projekt, Konfiguration, Bauzeit, Zählungen, Top-Listen) |
-| Fehlercodes | Liste aller Codes mit Typ, Anzahl und Beschreibung |
-| Code | Filter nach einem Code; zeigt Behebungsvorschlag, Rohzeile und Trefferliste |
+| Fehlercodes | Liste aller Codes mit Typ, Anzahl und Beschreibung; Doppelklick filtert im Reiter *Code* nach dem Code |
 | Rohlog | unverändertes Log |
+
+Nach einem Build oder *Log öffnen* zeigt das Fenster die Übersicht; der Filter
+steht dann auf „alle Meldungen“.
+
+### Filtern
+
+| Wo | Aktion | Wirkung |
+|---|---|---|
+| Übersicht | Klick auf Fehler / Warnungen / Hinweise | Reiter *Code*, nur diese Art |
+| Übersicht | Klick auf einen Meldungscode | Reiter *Code*, nur dieser Code |
+| Übersicht | Klick auf eine Datei | Reiter *Code*, nur Meldungen dieser Datei |
+| Übersicht | Klick auf ein veraltetes Symbol | Reiter *Code*, Warnungen, die das Symbol nennen |
+| Übersicht | **Strg**+Klick | zum aktuellen Filter hinzu: Art als weitere Art (ODER), sonst als weitere Bedingung (UND) |
+| Fehlercodes | Doppelklick (Strg: hinzu) | wie Klick auf einen Meldungscode |
+| Code, Trefferliste | Rechtsklick › *Nur Datei …* / *Nur Code …* / *Nur …* (Art) | den aktuellen Filter weiter einengen |
+| Code, Trefferliste | Doppelklick oder Rechtsklick › *Im Editor öffnen* | Datei öffnen, zur Zeile springen |
+
+Im Reiter *Code* selbst: **Code** und **Datei** (Auswahl filtert sofort,
+Getipptes mit Enter oder *Filtern*; Masken mit `*` und `?`, z. B. `W10*`,
+`u*.pas`), **Text** (Meldungstext enthält …), Häkchen **Fehler / Warnungen /
+Hinweise**. Alle Teile gelten zusammen. **Rückgängig** stellt den vorigen
+Filter wieder her (bis zu 50 Schritte), **Filter aufheben** zeigt wieder alle
+Meldungen. Die Sortierung der Trefferliste (Klick auf die Spaltenköpfe) bleibt
+beim Filterwechsel erhalten.
 
 Die zuletzt geöffneten Dateien werden in
 `%APPDATA%\BuildLens\recent.ini` gespeichert.

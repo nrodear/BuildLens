@@ -6,6 +6,7 @@ uses
   Winapi.Windows,
   System.SysUtils, System.Classes, System.IniFiles, System.Types,
   System.Generics.Collections, System.Generics.Defaults, System.Math,
+  System.StrUtils, System.Masks,
   Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls,
   Vcl.ComCtrls, Vcl.Dialogs, Vcl.Menus, Vcl.Themes,
   ToolsAPI,
@@ -29,6 +30,32 @@ type
 
   { Rolle einer Balkenfarbe; die Farbe selbst haengt vom IDE-Design ab. }
   TBarRole = (brError, brWarning, brHint, brNeutral);
+
+  TMessageKinds = set of TMessageKind;
+
+  { Filter des Reiters "Code". Alle Teile gelten zusammen (UND); leere
+    Teile filtern nicht. Code und Datei: genau (ohne Gross-/Klein-
+    schreibung) oder als Maske mit * und ?; Text: "enthaelt". }
+  TMsgFilter = record
+    Kinds:    TMessageKinds;
+    Code:     string;
+    FileName: string;
+    Text:     string;
+    class function All: TMsgFilter; static;
+    function IsAll: Boolean;
+    function SameAs(const B: TMsgFilter): Boolean;
+    function Matches(const AMsg: TBuildMessage): Boolean;
+  end;
+
+  { Anklickbare Zeile der Uebersicht. }
+  TOvTarget = (otKind, otCode, otFile, otSymbol);
+  TOvHit = record
+    R:      TRect;
+    Target: TOvTarget;
+    Key:    string;
+    Kind:   TMessageKind;   { nur otKind }
+    Value:  Integer;        { 0 = nicht anklickbar }
+  end;
 
   TBuildLensFrame = class(TFrame)
     pnlTop:         TPanel;
@@ -63,13 +90,40 @@ type
     btnRecent:      TButton;
     tsUebersicht:   TTabSheet;
     pbOverview:     TPaintBox;
+    lblFileFilter:  TLabel;
+    cmbFile:        TComboBox;
+    lblTextFilter:  TLabel;
+    edtText:        TEdit;
+    chkFehler:      TCheckBox;
+    chkWarnung:     TCheckBox;
+    chkHinweis:     TCheckBox;
+    btnUndoFilter:  TButton;
+    btnResetFilter: TButton;
+    mnuResult:      TPopupMenu;
+    miOnlyFile:     TMenuItem;
+    miOnlyCode:     TMenuItem;
+    miOnlyKind:     TMenuItem;
+    miResultSep:    TMenuItem;
+    miOpenInEditor: TMenuItem;
     procedure pbOverviewPaint(Sender: TObject);
+    procedure pbOverviewMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure pbOverviewMouseUp(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure pbOverviewMouseLeave(Sender: TObject);
     procedure btnOpenClick(Sender: TObject);
     procedure btnClearClick(Sender: TObject);
     procedure btnRecentClick(Sender: TObject);
     procedure lvCodesColumnClick(Sender: TObject; Column: TListColumn);
+    procedure lvCodesDblClick(Sender: TObject);
     procedure btnFilterClick(Sender: TObject);
-    procedure cmbCodeChange(Sender: TObject);
+    procedure cmbFilterSelect(Sender: TObject);
+    procedure FilterKeyPress(Sender: TObject; var Key: Char);
+    procedure chkKindClick(Sender: TObject);
+    procedure btnUndoFilterClick(Sender: TObject);
+    procedure btnResetFilterClick(Sender: TObject);
+    procedure mnuResultPopup(Sender: TObject);
+    procedure miRestrictClick(Sender: TObject);
+    procedure miOpenInEditorClick(Sender: TObject);
     procedure lvCodeResultColumnClick(Sender: TObject; Column: TListColumn);
     procedure lvCodeResultDblClick(Sender: TObject);
     procedure lvCodeResultSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
@@ -83,14 +137,30 @@ type
     FCodeSortAsc: Boolean;
     FCodeMsgs:    TArray<TBuildMessage>;
     FRecentFiles: TStringList;
+    { Filter des Reiters "Code" und sein Verlauf (Rueckgaengig) }
+    FFilter:      TMsgFilter;
+    FFilterUndo:  TList<TMsgFilter>;
+    FUpdatingUI:  Boolean;
     { Uebersicht (Reiter 1): beim Neuaufbau der Statistik gefuellt }
     FOvHasData:   Boolean;
     FOvTotals:    array[TMessageKind] of Integer;
     FOvCodes:     TArray<TCountPair>;
     FOvFiles:     TArray<TCountPair>;
     FOvSymbols:   TArray<TCountPair>;
+    FOvHits:      TArray<TOvHit>;   { beim Zeichnen gefuellt }
+    FOvHover:     Integer;          { Index in FOvHits, -1 = keiner }
     procedure RefreshOverview;
     procedure PaintOverview(ACanvas: TCanvas; const ARect: TRect);
+    function  OverviewHitAt(X, Y: Integer): Integer;
+    procedure NavigateFromOverview(AIndex: Integer; ACombine: Boolean);
+    procedure ApplyFilter(const AFilter: TMsgFilter; ARecord: Boolean = True);
+    procedure ResetFilterState;
+    procedure FilterToUI;
+    function  UIToFilter: TMsgFilter;
+    procedure RunFilter;
+    procedure UpdateHintPanel;
+    function  SelectedResult(out AMsg: TBuildMessage): Boolean;
+    procedure OpenMessageInEditor(const AMsg: TBuildMessage);
     procedure ShowCapturedLog(AActivate: Boolean);
     procedure CaptureFinished(Sender: TObject);
     procedure ShowError(const AWhat: string; E: Exception);
@@ -102,8 +172,7 @@ type
     procedure ShowStats;
     procedure BuildCodeRows;
     procedure ApplySortAndFill;
-    procedure PopulateCodeCombo;
-    procedure FilterByCode(const ACode: string);
+    procedure PopulateFilterCombos;
     procedure ApplyCodeSort;
     function  FindFileInProjectGroup(const AFileName: string): string;
     procedure OpenAndNavigate(const AFullPath: string; ALine: Integer);
@@ -120,6 +189,60 @@ implementation
 
 const
   KindLabel: array[TMessageKind] of string = ('Fehler', 'Warnung', 'Hinweis');
+  KindPlural: array[TMessageKind] of string = ('Fehler', 'Warnungen', 'Hinweise');
+  ALL_KINDS: TMessageKinds = [Low(TMessageKind)..High(TMessageKind)];
+  FILTER_ALL      = '(alle)';
+  MAX_FILTER_UNDO = 50;
+
+{ --------------------------------------------------------------------------- }
+{  TMsgFilter                                                                  }
+{ --------------------------------------------------------------------------- }
+
+function PatternMatches(const AValue, APattern: string): Boolean;
+{ Leeres Muster passt immer; mit * oder ? als Maske, sonst genau (beides
+  ohne Gross-/Kleinschreibung). }
+begin
+  if APattern = '' then
+    Exit(True);
+  if (Pos('*', APattern) > 0) or (Pos('?', APattern) > 0) then
+    try
+      Result := MatchesMask(AValue, APattern);
+    except
+      Result := False;   { ungueltige Maske (z. B. offene [) }
+    end
+  else
+    Result := SameText(AValue, APattern);
+end;
+
+class function TMsgFilter.All: TMsgFilter;
+begin
+  Result := Default(TMsgFilter);
+  Result.Kinds := ALL_KINDS;
+end;
+
+function TMsgFilter.IsAll: Boolean;
+begin
+  Result := (Kinds = ALL_KINDS) and (Code = '') and (FileName = '') and (Text = '');
+end;
+
+function TMsgFilter.SameAs(const B: TMsgFilter): Boolean;
+begin
+  Result := (Kinds = B.Kinds) and SameText(Code, B.Code)
+    and SameText(FileName, B.FileName) and (Text = B.Text);
+end;
+
+function TMsgFilter.Matches(const AMsg: TBuildMessage): Boolean;
+begin
+  Result := (AMsg.Kind in Kinds)
+    and PatternMatches(AMsg.Code, Code)
+    and PatternMatches(AMsg.FileName, FileName)
+    and ((Text = '') or ContainsText(AMsg.Text, Text));
+end;
+
+function CtrlDown: Boolean;
+begin
+  Result := GetKeyState(VK_CONTROL) < 0;
+end;
 
 { --------------------------------------------------------------------------- }
 
@@ -129,6 +252,12 @@ begin
   FStats       := TBuildStats.Create;
   FSortCol     := 2;
   FSortAsc     := False;
+  FCodeSortCol := -1;   { Reihenfolge des Logs }
+  FCodeSortAsc := True;
+  FOvHover     := -1;
+  FFilter      := TMsgFilter.All;
+  FFilterUndo  := TList<TMsgFilter>.Create;
+  FilterToUI;
   FRecentFiles := TStringList.Create;
   try
     LoadRecentFiles;
@@ -151,6 +280,7 @@ begin
       CaptureLog('SaveRecentFiles ' + E.Message);
   end;
   FRecentFiles.Free;
+  FFilterUndo.Free;
   FStats.Free;
   inherited;
 end;
@@ -385,11 +515,8 @@ begin
     RefreshOverview;
     BuildCodeRows;
     ApplySortAndFill;
-    PopulateCodeCombo;
-    if cmbCode.Items.Count > 0 then
-      FilterByCode(cmbCode.Items[0])
-    else
-      FilterByCode('');
+    PopulateFilterCombos;
+    ResetFilterState;
 
     lblInfo.Caption := GBuildCapture.SourceName;
     lblErrorSummary.Caption := Format('%d Fehler  |  %d Warnungen  |  %d Hinweise',
@@ -397,7 +524,7 @@ begin
     { Status: '' oder der Hinweis, warum nur der Rueckfall griff }
     lblStatus.Caption := GBuildCapture.Status;
     if AActivate then
-      pgcMain.ActivePage := tsCode;
+      pgcMain.ActivePage := tsUebersicht;
   finally
     Screen.Cursor := crDefault;
   end;
@@ -427,17 +554,14 @@ begin
     RefreshOverview;
     BuildCodeRows;
     ApplySortAndFill;
-    PopulateCodeCombo;
-    if cmbCode.Items.Count > 0 then
-      FilterByCode(cmbCode.Items[0])
-    else
-      FilterByCode('');   { sonst blieben die Treffer des vorigen Logs stehen }
+    PopulateFilterCombos;
+    ResetFilterState;   { sonst blieben Filter und Treffer des vorigen Logs }
 
     lblInfo.Caption := Format('%s', [ExtractFileName(AFileName)]);
     lblErrorSummary.Caption := Format('%d Fehler  |  %d Warnungen  |  %d Hinweise',
       [FStats.TotalErrors, FStats.TotalWarnings, FStats.TotalHints]);
 
-    pgcMain.ActivePage := tsCode;
+    pgcMain.ActivePage := tsUebersicht;
   finally
     Screen.Cursor := crDefault;
   end;
@@ -554,17 +678,20 @@ begin
     AFlags or DT_NOPREFIX or DT_SINGLELINE);
 end;
 
-procedure DrawBarChart(ACanvas: TCanvas; ACell: TRect; const ATitle: string;
-  const AItems: TChartItems; ABack, AFore: TColor);
+function DrawBarChart(ACanvas: TCanvas; ACell: TRect; const ATitle: string;
+  const AItems: TChartItems; ABack, AFore: TColor; AHover: Integer): TArray<TRect>;
 { Horizontales Balkendiagramm in ACell: Titel, je Eintrag Beschriftung
-  links (gekuerzt), Balken, Zahl am Balkenende. Skaliert mit der Zelle. }
+  links (gekuerzt), Balken, Zahl am Balkenende. Skaliert mit der Zelle.
+  Liefert je Eintrag die Zeile (fuer Klicks) - alle oder keine, wenn zu
+  wenig Platz ist. AHover: hervorgehobene Zeile (-1 = keine). }
 var
   TextH, TitleH, RowH, BarH: Integer;
   LabelW, ValueW, BarMaxW: Integer;
   MaxV, I, Y, BarW, W: Integer;
-  R, Bar: TRect;
+  R, Bar, Row: TRect;
   Dim: TColor;
 begin
+  Result := nil;
   if (ACell.Width < 40) or (ACell.Height < 30) then Exit;
   Dim := BlendColor(AFore, ABack, 0.45);
   TextH := ACanvas.TextHeight('Ag');
@@ -602,12 +729,23 @@ begin
   ValueW := ACanvas.TextWidth(IntToStr(MaxV)) + 10;
   BarMaxW := ACell.Width - LabelW - ValueW;
 
+  SetLength(Result, Length(AItems));
   Y := ACell.Top + TitleH + 2;
   for I := 0 to High(AItems) do
   begin
+    Row := Rect(ACell.Left, Y, ACell.Right, Y + RowH);
+    Result[I] := Row;
+    if I = AHover then
+    begin
+      ACanvas.Brush.Style := bsSolid;
+      ACanvas.Brush.Color := BlendColor(ABack, AFore, 0.12);
+      ACanvas.FillRect(Row);
+      ACanvas.Font.Style := [fsUnderline];
+    end;
     ACanvas.Font.Color := AFore;
     R := Rect(ACell.Left, Y, ACell.Left + LabelW - 6, Y + RowH);
     DrawTextIn(ACanvas, AItems[I].Text, R, DT_LEFT or DT_VCENTER or DT_END_ELLIPSIS);
+    ACanvas.Font.Style := [];
 
     BarW := 0;
     if BarMaxW > 0 then
@@ -673,7 +811,37 @@ var
   Kinds:      TChartItems;
   MidX, MidY: Integer;
   R:          TRect;
+
+  procedure Chart(const ACell: TRect; const ATitle: string;
+    const AItems: TChartItems; ATarget: TOvTarget);
+  { Zeichnet ein Diagramm und merkt sich seine Zeilen als Klickziele. }
+  var
+    Rows:  TArray<TRect>;
+    Base:  Integer;
+    Hover: Integer;
+    I:     Integer;
+    Hit:   TOvHit;
+  begin
+    Base  := Length(FOvHits);
+    Hover := FOvHover - Base;
+    if (Hover < 0) or (Hover > High(AItems)) then
+      Hover := -1;
+    Rows := DrawBarChart(ACanvas, ACell, ATitle, AItems, Back, Fore, Hover);
+    for I := 0 to High(Rows) do
+    begin
+      Hit := Default(TOvHit);
+      Hit.R      := Rows[I];
+      Hit.Target := ATarget;
+      Hit.Key    := AItems[I].Text;
+      Hit.Value  := AItems[I].Value;
+      if ATarget = otKind then
+        Hit.Kind := TMessageKind(I);   { Reihenfolge wie TMessageKind }
+      FOvHits := FOvHits + [Hit];
+    end;
+  end;
+
 begin
+  FOvHits := nil;
   { Farben des IDE-Designs (hell/dunkel): die IDE haelt ihren Stil in
     IOTAIDEThemingServices - StyleServices der VCL liefert im Plugin den
     Standardstil (gemessen: weiss bei dunklem IDE-Design). }
@@ -715,19 +883,19 @@ begin
   MidY := (ARect.Top + ARect.Bottom) div 2;
 
   R := Rect(ARect.Left + GAP, ARect.Top + GAP, MidX - GAP, MidY - GAP);
-  DrawBarChart(ACanvas, R, 'Meldungen nach Art', Kinds, Back, Fore);
+  Chart(R, 'Meldungen nach Art', Kinds, otKind);
 
   R := Rect(MidX + GAP, ARect.Top + GAP, ARect.Right - GAP, MidY - GAP);
-  DrawBarChart(ACanvas, R, Format('Top %d Meldungscodes', [OVERVIEW_TOP]),
-    PairsToItems(FOvCodes, True, brNeutral, Back, Fore), Back, Fore);
+  Chart(R, Format('Top %d Meldungscodes', [OVERVIEW_TOP]),
+    PairsToItems(FOvCodes, True, brNeutral, Back, Fore), otCode);
 
   R := Rect(ARect.Left + GAP, MidY + GAP, MidX - GAP, ARect.Bottom - GAP);
-  DrawBarChart(ACanvas, R, Format('Top %d Dateien (Meldungen)', [OVERVIEW_TOP]),
-    PairsToItems(FOvFiles, False, brNeutral, Back, Fore), Back, Fore);
+  Chart(R, Format('Top %d Dateien (Meldungen)', [OVERVIEW_TOP]),
+    PairsToItems(FOvFiles, False, brNeutral, Back, Fore), otFile);
 
   R := Rect(MidX + GAP, MidY + GAP, ARect.Right - GAP, ARect.Bottom - GAP);
-  DrawBarChart(ACanvas, R, Format('Top %d veraltete Symbole (W1000/W1006)', [OVERVIEW_TOP]),
-    PairsToItems(FOvSymbols, False, brWarning, Back, Fore), Back, Fore);
+  Chart(R, Format('Top %d veraltete Symbole (W1000/W1006)', [OVERVIEW_TOP]),
+    PairsToItems(FOvSymbols, False, brWarning, Back, Fore), otSymbol);
 end;
 
 procedure TBuildLensFrame.pbOverviewPaint(Sender: TObject);
@@ -740,6 +908,107 @@ begin
     on E: Exception do
       CaptureLog('overview paint ' + E.ClassName + ': ' + E.Message);
   end;
+end;
+
+function TBuildLensFrame.OverviewHitAt(X, Y: Integer): Integer;
+{ Index der anklickbaren Zeile unter (X, Y), sonst -1. Zeilen mit 0
+  Meldungen sind nicht anklickbar. }
+var
+  I: Integer;
+begin
+  Result := -1;
+  if not FOvHasData then Exit;
+  for I := 0 to High(FOvHits) do
+    if (FOvHits[I].Value > 0) and PtInRect(FOvHits[I].R, Point(X, Y)) then
+      Exit(I);
+end;
+
+procedure TBuildLensFrame.pbOverviewMouseMove(Sender: TObject;
+  Shift: TShiftState; X, Y: Integer);
+var
+  I: Integer;
+begin
+  try
+    I := OverviewHitAt(X, Y);
+    if I >= 0 then
+      pbOverview.Cursor := crHandPoint
+    else
+      pbOverview.Cursor := crDefault;
+    if I <> FOvHover then
+    begin
+      FOvHover := I;
+      pbOverview.Invalidate;
+    end;
+  except
+    on E: Exception do
+      CaptureLog('overview move ' + E.ClassName + ': ' + E.Message);
+  end;
+end;
+
+procedure TBuildLensFrame.pbOverviewMouseLeave(Sender: TObject);
+begin
+  try
+    if FOvHover >= 0 then
+    begin
+      FOvHover := -1;
+      pbOverview.Invalidate;
+    end;
+  except
+    on E: Exception do
+      CaptureLog('overview leave ' + E.ClassName + ': ' + E.Message);
+  end;
+end;
+
+procedure TBuildLensFrame.pbOverviewMouseUp(Sender: TObject;
+  Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  I: Integer;
+begin
+  try
+    if Button <> mbLeft then Exit;
+    I := OverviewHitAt(X, Y);
+    if I >= 0 then
+      NavigateFromOverview(I, ssCtrl in Shift);
+  except
+    on E: Exception do
+      ShowError('Uebersicht', E);
+  end;
+end;
+
+procedure TBuildLensFrame.NavigateFromOverview(AIndex: Integer; ACombine: Boolean);
+{ Klick: im Reiter "Code" nur danach filtern. Strg+Klick: zum aktuellen
+  Filter hinzunehmen - bei der Art als weitere Art (ODER), sonst als
+  weitere Bedingung (UND). }
+var
+  Hit: TOvHit;
+  F:   TMsgFilter;
+begin
+  Hit := FOvHits[AIndex];
+  if ACombine then
+    F := FFilter
+  else
+    F := TMsgFilter.All;
+  case Hit.Target of
+    otKind:
+      if ACombine and (F.Kinds <> ALL_KINDS) then
+        Include(F.Kinds, Hit.Kind)
+      else
+        F.Kinds := [Hit.Kind];
+    otCode:
+      F.Code := Hit.Key;
+    otFile:
+      F.FileName := Hit.Key;
+    otSymbol:
+      begin
+        { W1000/W1006 nennen das Symbol in Hochkommas }
+        F.Text := '''' + Hit.Key + '''';
+        if not ACombine then
+          F.Kinds := [mkWarnung];
+      end;
+  end;
+  FOvHover := -1;
+  ApplyFilter(F);
+  pgcMain.ActivePage := tsCode;
 end;
 
 { --------------------------------------------------------------------------- }
@@ -839,72 +1108,180 @@ end;
 
 { --------------------------------------------------------------------------- }
 
-procedure TBuildLensFrame.PopulateCodeCombo;
+procedure FillCombo(ACombo: TComboBox; AValues: TStringList);
+{ '(alle)' und danach die Werte (sortiert, ohne Dubletten). }
 var
-  Codes: TList<string>;
-  I:     Integer;
-  Code:  string;
-  Seen:  TDictionary<string, Boolean>;
+  S: string;
 begin
-  Codes := TList<string>.Create;
-  Seen  := TDictionary<string, Boolean>.Create;
+  ACombo.Items.BeginUpdate;
   try
-    for I := 0 to FStats.Messages.Count - 1 do
-    begin
-      Code := FStats.Messages[I].Code;
-      if not Seen.ContainsKey(Code) then
-      begin
-        Seen.Add(Code, True);
-        Codes.Add(Code);
-      end;
-    end;
-    Codes.Sort;
-    cmbCode.Items.BeginUpdate;
-    try
-      cmbCode.Items.Clear;
-      for Code in Codes do
-        cmbCode.Items.Add(Code);
-    finally
-      cmbCode.Items.EndUpdate;
-    end;
-    if cmbCode.Items.Count > 0 then
-      cmbCode.ItemIndex := 0;
+    ACombo.Items.Clear;
+    ACombo.Items.Add(FILTER_ALL);
+    for S in AValues do
+      ACombo.Items.Add(S);
   finally
-    Codes.Free;
-    Seen.Free;
+    ACombo.Items.EndUpdate;
   end;
 end;
 
-procedure TBuildLensFrame.FilterByCode(const ACode: string);
+procedure SetComboValue(ACombo: TComboBox; const AValue: string);
 var
-  I:     Integer;
-  Count: Integer;
+  V: string;
+  I: Integer;
 begin
-  Count := 0;
-  for I := 0 to FStats.Messages.Count - 1 do
-    if SameText(FStats.Messages[I].Code, ACode) then
-      Inc(Count);
+  V := AValue;
+  if V = '' then
+    V := FILTER_ALL;
+  I := ACombo.Items.IndexOf(V);
+  if I >= 0 then
+    ACombo.ItemIndex := I
+  else
+    ACombo.Text := V;   { Maske oder Wert ohne Treffer }
+end;
 
-  SetLength(FCodeMsgs, Count);
-  Count := 0;
-  for I := 0 to FStats.Messages.Count - 1 do
-    if SameText(FStats.Messages[I].Code, ACode) then
+function ComboValue(ACombo: TComboBox): string;
+begin
+  Result := Trim(ACombo.Text);
+  if SameText(Result, FILTER_ALL) then
+    Result := '';
+end;
+
+procedure TBuildLensFrame.PopulateFilterCombos;
+var
+  Codes, Files: TStringList;
+  Msg:          TBuildMessage;
+begin
+  Codes := TStringList.Create;
+  Files := TStringList.Create;
+  try
+    Codes.Sorted := True;
+    Codes.Duplicates := dupIgnore;
+    Files.Sorted := True;
+    Files.Duplicates := dupIgnore;
+    for Msg in FStats.Messages do
     begin
-      FCodeMsgs[Count] := FStats.Messages[I];
-      Inc(Count);
+      if Msg.Code <> '' then
+        Codes.Add(Msg.Code);
+      if Msg.FileName <> '' then
+        Files.Add(Msg.FileName);
     end;
+    FillCombo(cmbCode, Codes);
+    FillCombo(cmbFile, Files);
+  finally
+    Codes.Free;
+    Files.Free;
+  end;
+end;
 
-  FCodeSortCol := -1;
-  ApplyCodeSort;
-  lblCodeCount.Caption := Format('%d Treffer', [Length(FCodeMsgs)]);
+procedure TBuildLensFrame.ResetFilterState;
+{ Neues Log: alle Meldungen zeigen, Verlauf leeren. }
+begin
+  FFilterUndo.Clear;
+  ApplyFilter(TMsgFilter.All, False);
+end;
 
-  var Hint := GetHintForCode(ACode);
-  memoHint.Text      := Hint;
-  pnlHint.Visible    := Hint <> '';
+procedure TBuildLensFrame.ApplyFilter(const AFilter: TMsgFilter; ARecord: Boolean);
+{ ARecord: den bisherigen Filter fuer "Rueckgaengig" merken. }
+begin
+  if ARecord and not AFilter.SameAs(FFilter) then
+  begin
+    FFilterUndo.Add(FFilter);
+    while FFilterUndo.Count > MAX_FILTER_UNDO do
+      FFilterUndo.Delete(0);
+  end;
+  FFilter := AFilter;
+  FilterToUI;
+  RunFilter;
+end;
+
+procedure TBuildLensFrame.FilterToUI;
+begin
+  FUpdatingUI := True;
+  try
+    SetComboValue(cmbCode, FFilter.Code);
+    SetComboValue(cmbFile, FFilter.FileName);
+    edtText.Text       := FFilter.Text;
+    chkFehler.Checked  := mkFehler  in FFilter.Kinds;
+    chkWarnung.Checked := mkWarnung in FFilter.Kinds;
+    chkHinweis.Checked := mkHinweis in FFilter.Kinds;
+    btnUndoFilter.Enabled  := FFilterUndo.Count > 0;
+    btnResetFilter.Enabled := not FFilter.IsAll;
+  finally
+    FUpdatingUI := False;
+  end;
+end;
+
+function TBuildLensFrame.UIToFilter: TMsgFilter;
+begin
+  Result := Default(TMsgFilter);
+  Result.Code     := ComboValue(cmbCode);
+  Result.FileName := ComboValue(cmbFile);
+  Result.Text     := Trim(edtText.Text);
+  if chkFehler.Checked then
+    Include(Result.Kinds, mkFehler);
+  if chkWarnung.Checked then
+    Include(Result.Kinds, mkWarnung);
+  if chkHinweis.Checked then
+    Include(Result.Kinds, mkHinweis);
+end;
+
+procedure TBuildLensFrame.RunFilter;
+var
+  Hits: TList<TBuildMessage>;
+  Msg:  TBuildMessage;
+begin
+  Hits := TList<TBuildMessage>.Create;
+  try
+    for Msg in FStats.Messages do
+      if FFilter.Matches(Msg) then
+        Hits.Add(Msg);
+    FCodeMsgs := Hits.ToArray;
+  finally
+    Hits.Free;
+  end;
+  ApplyCodeSort;   { die gewaehlte Sortierung bleibt ueber Filterwechsel }
+  memoRawLine.Clear;
+  if FStats.Messages.Count = 0 then
+    lblCodeCount.Caption := ''
+  else if FFilter.IsAll then
+    lblCodeCount.Caption := Format('%d Meldungen', [Length(FCodeMsgs)])
+  else
+    lblCodeCount.Caption := Format('%d von %d Meldungen',
+      [Length(FCodeMsgs), FStats.Messages.Count]);
+  UpdateHintPanel;
+end;
+
+procedure TBuildLensFrame.UpdateHintPanel;
+{ Behebungsvorschlag, wenn alle Treffer denselben Code haben. }
+var
+  Code: string;
+  Hint: string;
+  I:    Integer;
+begin
+  Code := '';
+  for I := 0 to High(FCodeMsgs) do
+    if I = 0 then
+      Code := FCodeMsgs[I].Code
+    else if not SameText(Code, FCodeMsgs[I].Code) then
+    begin
+      Code := '';
+      Break;
+    end;
+  Hint := '';
+  if Code <> '' then
+    Hint := GetHintForCode(Code);
+  memoHint.Text := Hint;
+  lblHintTitle.Caption := 'Behebungsvorschlag zu ' + Code + ':';
+  if Hint <> '' then
+    { alTop: beim Wiedereinblenden unter den Filterzeilen einordnen }
+    pnlHint.Top := pnlCodeFilter.Top + pnlCodeFilter.Height;
+  pnlHint.Visible      := Hint <> '';
   lblHintTitle.Visible := Hint <> '';
 end;
 
 procedure TBuildLensFrame.ApplyCodeSort;
+{ Spalten: 0 Kategorie, 1 Code, 2 Datei, 3 Zeile, 4 Meldung. Gleichstand:
+  nach Datei, dann Zeile. FCodeSortCol = -1: Reihenfolge des Logs. }
 var
   SortCol: Integer;
   SortAsc: Boolean;
@@ -922,10 +1299,15 @@ begin
         begin
           case SortCol of
             0: Result := CompareText(KindLabel[A.Kind], KindLabel[B.Kind]);
-            1: Result := CompareText(A.FileName, B.FileName);
-            2: Result := A.Line - B.Line;
+            1: Result := CompareText(A.Code, B.Code);
+            2: Result := CompareText(A.FileName, B.FileName);
+            3: Result := A.Line - B.Line;
           else Result := CompareText(A.Text, B.Text);
           end;
+          if Result = 0 then
+            Result := CompareText(A.FileName, B.FileName);
+          if Result = 0 then
+            Result := A.Line - B.Line;
           if not SortAsc then Result := -Result;
         end));
 
@@ -937,6 +1319,7 @@ begin
       Msg := FCodeMsgs[I];
       LI  := lvCodeResult.Items.Add;
       LI.Caption := KindLabel[Msg.Kind];
+      LI.SubItems.Add(Msg.Code);
       LI.SubItems.Add(Msg.FileName);
       LI.SubItems.Add(IntToStr(Msg.Line));
       LI.SubItems.Add(Msg.Text);
@@ -954,7 +1337,7 @@ begin
     else
     begin
       FCodeSortCol := Column.Index;
-      FCodeSortAsc := Column.Index <> 2;
+      FCodeSortAsc := True;
     end;
     ApplyCodeSort;
   except
@@ -964,28 +1347,164 @@ begin
 end;
 
 procedure TBuildLensFrame.btnFilterClick(Sender: TObject);
-var
-  Code: string;
 begin
   try
-    Code := Trim(cmbCode.Text);
-    if Code = '' then Exit;
-    FilterByCode(Code);
-    pgcMain.ActivePage := tsCode;
+    ApplyFilter(UIToFilter);
   except
     on E: Exception do
       ShowError('btnFilterClick', E);
   end;
 end;
 
-procedure TBuildLensFrame.cmbCodeChange(Sender: TObject);
+procedure TBuildLensFrame.cmbFilterSelect(Sender: TObject);
 begin
+  { Auswahl aus der Liste (Code oder Datei) filtert sofort; Getipptes
+    erst mit Enter oder "Filtern". }
+  if FUpdatingUI then Exit;
   try
-    if cmbCode.ItemIndex >= 0 then
-      FilterByCode(cmbCode.Items[cmbCode.ItemIndex]);
+    ApplyFilter(UIToFilter);
   except
     on E: Exception do
-      ShowError('cmbCodeChange', E);
+      ShowError('cmbFilterSelect', E);
+  end;
+end;
+
+procedure TBuildLensFrame.FilterKeyPress(Sender: TObject; var Key: Char);
+begin
+  if Key <> #13 then Exit;
+  Key := #0;
+  try
+    ApplyFilter(UIToFilter);
+  except
+    on E: Exception do
+      ShowError('FilterKeyPress', E);
+  end;
+end;
+
+procedure TBuildLensFrame.chkKindClick(Sender: TObject);
+begin
+  if FUpdatingUI then Exit;
+  try
+    ApplyFilter(UIToFilter);
+  except
+    on E: Exception do
+      ShowError('chkKindClick', E);
+  end;
+end;
+
+procedure TBuildLensFrame.btnUndoFilterClick(Sender: TObject);
+var
+  F: TMsgFilter;
+begin
+  try
+    if FFilterUndo.Count = 0 then Exit;
+    F := FFilterUndo.Last;
+    FFilterUndo.Delete(FFilterUndo.Count - 1);
+    ApplyFilter(F, False);
+  except
+    on E: Exception do
+      ShowError('btnUndoFilterClick', E);
+  end;
+end;
+
+procedure TBuildLensFrame.btnResetFilterClick(Sender: TObject);
+begin
+  try
+    ApplyFilter(TMsgFilter.All);
+  except
+    on E: Exception do
+      ShowError('btnResetFilterClick', E);
+  end;
+end;
+
+procedure TBuildLensFrame.lvCodesDblClick(Sender: TObject);
+{ Reiter "Fehlercodes": Doppelklick filtert im Reiter "Code" nach dem
+  Code (Strg: zum aktuellen Filter hinzu). }
+var
+  F: TMsgFilter;
+begin
+  try
+    if lvCodes.Selected = nil then Exit;
+    if CtrlDown then
+      F := FFilter
+    else
+      F := TMsgFilter.All;
+    F.Code := lvCodes.Selected.Caption;
+    ApplyFilter(F);
+    pgcMain.ActivePage := tsCode;
+  except
+    on E: Exception do
+      ShowError('lvCodesDblClick', E);
+  end;
+end;
+
+function TBuildLensFrame.SelectedResult(out AMsg: TBuildMessage): Boolean;
+var
+  Item: TListItem;
+begin
+  Item := lvCodeResult.Selected;
+  Result := Assigned(Item) and (Item.Index >= 0) and (Item.Index < Length(FCodeMsgs));
+  if Result then
+    AMsg := FCodeMsgs[Item.Index]
+  else
+    AMsg := Default(TBuildMessage);
+end;
+
+procedure TBuildLensFrame.mnuResultPopup(Sender: TObject);
+var
+  Msg: TBuildMessage;
+  Has: Boolean;
+begin
+  try
+    Has := SelectedResult(Msg);
+    miOnlyFile.Enabled     := Has and (Msg.FileName <> '');
+    miOnlyCode.Enabled     := Has and (Msg.Code <> '');
+    miOnlyKind.Enabled     := Has;
+    miOpenInEditor.Enabled := Has and (Msg.FileName <> '');
+    if Has then
+    begin
+      miOnlyFile.Caption := 'Nur Datei ' + StringReplace(Msg.FileName, '&', '&&', [rfReplaceAll]);
+      miOnlyCode.Caption := 'Nur Code ' + Msg.Code;
+      miOnlyKind.Caption := 'Nur ' + KindPlural[Msg.Kind];
+    end;
+  except
+    on E: Exception do
+      ShowError('mnuResultPopup', E);
+  end;
+end;
+
+procedure TBuildLensFrame.miRestrictClick(Sender: TObject);
+{ Kontextmenue der Trefferliste: den aktuellen Filter um Datei (Tag 1),
+  Code (Tag 2) oder Art (Tag 3) der gewaehlten Meldung einengen. }
+var
+  Msg: TBuildMessage;
+  F:   TMsgFilter;
+begin
+  try
+    if not SelectedResult(Msg) then Exit;
+    F := FFilter;
+    case (Sender as TComponent).Tag of
+      1: F.FileName := Msg.FileName;
+      2: F.Code     := Msg.Code;
+      3: F.Kinds    := [Msg.Kind];
+    end;
+    ApplyFilter(F);
+  except
+    on E: Exception do
+      ShowError('miRestrictClick', E);
+  end;
+end;
+
+procedure TBuildLensFrame.miOpenInEditorClick(Sender: TObject);
+var
+  Msg: TBuildMessage;
+begin
+  try
+    if SelectedResult(Msg) then
+      OpenMessageInEditor(Msg);
+  except
+    on E: Exception do
+      ShowError('miOpenInEditorClick', E);
   end;
 end;
 
@@ -1071,30 +1590,38 @@ begin
   end;
 end;
 
-procedure TBuildLensFrame.lvCodeResultDblClick(Sender: TObject);
+procedure TBuildLensFrame.OpenMessageInEditor(const AMsg: TBuildMessage);
 var
-  Item:     TListItem;
-  FileName: string;
   Line:     Integer;
   FullPath: string;
 begin
+  if AMsg.FileName = '' then
+  begin
+    lblStatus.Caption := 'Die Meldung nennt keine Datei.';
+    Exit;
+  end;
+  Line := AMsg.Line;
+  if Line < 1 then Line := 1;   { Meldung ohne Position }
+
+  FullPath := FindFileInProjectGroup(AMsg.FileName);
+  if FullPath = '' then
+  begin
+    lblStatus.Caption := Format('"%s" wurde in der Projektgruppe nicht gefunden.',
+      [AMsg.FileName]);
+    Exit;
+  end;
+
+  lblStatus.Caption := '';
+  OpenAndNavigate(FullPath, Line);
+end;
+
+procedure TBuildLensFrame.lvCodeResultDblClick(Sender: TObject);
+var
+  Msg: TBuildMessage;
+begin
   try
-    Item := lvCodeResult.Selected;
-    if Item = nil then Exit;
-
-    FileName := Item.SubItems[0];                  { Spalte "Dateiname" }
-    Line     := StrToIntDef(Item.SubItems[1], 1);  { Spalte "Zeile"     }
-    if Line < 1 then Line := 1;                    { Meldung ohne Position }
-
-    FullPath := FindFileInProjectGroup(FileName);
-    if FullPath = '' then
-    begin
-      lblStatus.Caption := Format('"%s" wurde in der Projektgruppe nicht gefunden.', [FileName]);
-      Exit;
-    end;
-
-    lblStatus.Caption := '';
-    OpenAndNavigate(FullPath, Line);
+    if SelectedResult(Msg) then
+      OpenMessageInEditor(Msg);
   except
     on E: Exception do
       ShowError('lvCodeResultDblClick', E);
@@ -1106,16 +1633,13 @@ begin
   memoLog.Clear;
   memoStats.Clear;
   lvCodes.Items.Clear;
-  lvCodeResult.Items.Clear;
-  SetLength(FCodeMsgs, 0);
-  cmbCode.Items.Clear;
-  cmbCode.Text := '';
-  lblCodeCount.Caption := '';
-  memoHint.Clear;
-  pnlHint.Visible    := False;
-  lblHintTitle.Visible := False;
   SetLength(FCodeRows, 0);
   FStats.Clear;
+  { Filter zuruecksetzen; mit leerer Statistik leert das auch Trefferliste,
+    Zaehler und Behebungsvorschlag. }
+  cmbCode.Items.Clear;
+  cmbFile.Items.Clear;
+  ResetFilterState;
   lblInfo.Caption    := '';
   lblStatus.Caption  := '';
   memoRawLine.Clear;
