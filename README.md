@@ -1,4 +1,4 @@
-# BuildLogStats
+# BuildLens
 
 **Version 0.0.1**
 
@@ -18,7 +18,7 @@ und auf das Ergebnis warten kann.
 Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
 über die **ToolsAPI** in die IDE ein:
 
-1. **Menüeintrag** – fügt unter *Ansicht / View* den Punkt **„Build Log Stats"** ein,
+1. **Menüeintrag** – fügt unter *Ansicht / View* den Punkt **„BuildLens"** ein,
    der das dockbare Toolfenster öffnet.
 2. **Build-Log lesen** (wie reDelphix) – die ToolsAPI kann Meldungen nur
    schreiben, nicht lesen; deshalb:
@@ -43,8 +43,8 @@ Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
      *Aus IDE-Meldungen* darf die Ablage immer benutzen.
    - Fehlt etwas (z. B. nach einem IDE-Update umbenannt), meldet das Plugin es
      **sichtbar**: Statuszeile im Toolfenster, `OutputDebugString` (Präfix
-     `BuildLogStats`) und einmal je IDE-Sitzung eine Zeile in der Gruppe
-     *Build Log Stats* des Meldungsfensters.
+     `BuildLens`) und einmal je IDE-Sitzung eine Zeile in der Gruppe
+     *BuildLens* des Meldungsfensters.
    - **Rückfall**: scheitert das Lesen, wird die jüngste
      `*.log`/`*.all`-Datei aus den Verzeichnissen der Projektgruppe geladen –
      nur eine, die nach dem Start des letzten Builds geschrieben wurde. Wurde
@@ -65,13 +65,13 @@ Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
 
 | Unit | Aufgabe |
 |---|---|
-| `BuildLogStats.dpk` | Package-Definition (Ausgabe: `BuildLogStats.bpl`) |
-| `BuildLogReg.pas` | Registrierung: Menüeintrag *Ansicht › Build Log Stats* |
-| `BuildLogIDEWin.pas` | `INTACustomDockableForm` – dockbares IDE-Toolfenster |
-| `BuildLogCapture.pas` | Build-Log aus dem Meldungsfenster lesen (Notifier, Hilfsfenster, RTTI, Zwischenablage als Rückfall) + VS-Code-Bridge |
-| `BuildLogParser.pas` | Parser der Compiler-Ausgabe + Statistik-Report |
-| `BuildLogHints.pas` | Behebungsvorschläge zu Compiler-Codes (W…/H…/E…) |
-| `BuildLogFrame.pas/.dfm` | UI (Toolbar, Tabs, Listen) |
+| `BuildLens.dpk` | Package-Definition (Ausgabe: `BuildLens.bpl`) |
+| `BuildLensReg.pas` | Registrierung: Menüeintrag *Ansicht › BuildLens* |
+| `BuildLensIDEWin.pas` | `INTACustomDockableForm` – dockbares IDE-Toolfenster |
+| `BuildLensCapture.pas` | Build-Log aus dem Meldungsfenster lesen (Notifier, Hilfsfenster, RTTI, Zwischenablage als Rückfall) + VS-Code-Bridge |
+| `BuildLensParser.pas` | Parser der Compiler-Ausgabe + Statistik-Report |
+| `BuildLensHints.pas` | Behebungsvorschläge zu Compiler-Codes (W…/H…/E…) |
+| `BuildLensFrame.pas/.dfm` | UI (Toolbar, Tabs, Listen) |
 
 ---
 
@@ -85,19 +85,24 @@ Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
 
 ## Installation
 
-1. `BuildLogStats.dproj` in der RAD-Studio-IDE öffnen.
-2. Im Projekt-Manager **Rechtsklick** auf `BuildLogStats.bpl` → **Installieren**.
+1. `BuildLens.dproj` in der RAD-Studio-IDE öffnen.
+2. Im Projekt-Manager **Rechtsklick** auf `BuildLens.bpl` → **Installieren**.
 3. Die IDE lädt das Package und fügt unter **Ansicht** den Eintrag
-   **Build Log Stats** hinzu.
+   **BuildLens** hinzu.
 
-Deinstallieren: **Tools › Optionen › IDE › Packages**, `Build Log IDE Fenster Plugin`
+Deinstallieren: **Tools › Optionen › IDE › Packages**, `BuildLens IDE-Plugin`
 auswählen und entfernen.
+
+**Umstieg vom alten Namen:** Das Plugin hieß bis Version 0.0.1 *BuildLogStats*.
+Vor dem Installieren von `BuildLens.bpl` das alte Package `BuildLogStats.bpl`
+deinstallieren (sonst laufen beide Leser parallel). Die Liste „Zuletzt geöffnet"
+wird beim ersten Start aus `%APPDATA%\BuildLogStats\recent.ini` übernommen.
 
 ---
 
 ## Bedienung
 
-Fenster öffnen über **Ansicht › Build Log Stats** (dockbar, frei platzierbar).
+Fenster öffnen über **Ansicht › BuildLens** (dockbar, frei platzierbar).
 
 **Toolbar**
 
@@ -123,7 +128,7 @@ warum ggf. nur der Rückfall griff; rechts stehen die Zählungen.
 | Rohlog | unverändertes Log |
 
 Die zuletzt geöffneten Dateien werden in
-`%APPDATA%\BuildLogStats\recent.ini` gespeichert.
+`%APPDATA%\BuildLens\recent.ini` gespeichert.
 
 ---
 
@@ -178,11 +183,11 @@ entfallen) – es liest nur, was die IDE beim Bauen ins Meldungsfenster schreibt
 ## Projektstruktur
 
 ```
-BuildLogStats/
-├─ BuildLogStats.dpk        Package
-├─ BuildLogStats.dproj      Projektdatei
-├─ BuildLogStats.res        Versionsressource
-├─ BuildLog*.pas / .dfm     Quellen
+BuildLens/
+├─ BuildLens.dpk        Package
+├─ BuildLens.dproj      Projektdatei
+├─ BuildLens.res        Versionsressource
+├─ BuildLens*.pas / .dfm     Quellen
 ├─ .gitignore / .gitattributes
 └─ README.md
 ```

@@ -1,11 +1,11 @@
-unit BuildLogParser;
+unit BuildLensParser;
 
 {
   Parst Delphi-Compiler-Ausgaben (dcc32/dcc64/...) und liefert eine
   formatierte Statistik.
 
   Hauptquelle ist der Text des Reiters "Erzeugen"/"Build" im IDE-
-  Meldungsfenster (BuildLogCapture), Rueckfall sind Log-Dateien (MSBuild,
+  Meldungsfenster (BuildLensCapture), Rueckfall sind Log-Dateien (MSBuild,
   gespeicherte IDE-Ausgabe). Format-Vorlage: uCompilerMessageParse im
   StaticCodeAnalyser-Repo.
 

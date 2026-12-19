@@ -1,4 +1,4 @@
-object BuildLogFrame: TBuildLogFrame
+object BuildLensFrame: TBuildLensFrame
   Left = 0
   Top = 0
   Width = 800

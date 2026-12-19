@@ -1,13 +1,13 @@
 ﻿<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
     <PropertyGroup>
-        <ProjectGuid>{C2631431-5753-446D-82D5-79E7F8AE2971}</ProjectGuid>
-        <MainSource>BuildLogStats.dpk</MainSource>
+        <ProjectGuid>{67481F4B-26E7-4F50-B3C7-2BD744F7EF58}</ProjectGuid>
+        <MainSource>BuildLens.dpk</MainSource>
         <ProjectVersion>20.1</ProjectVersion>
         <FrameworkType>None</FrameworkType>
         <Base>True</Base>
         <Config Condition="'$(Config)'==''">Debug</Config>
         <Platform Condition="'$(Platform)'==''">Win32</Platform>
-        <ProjectName Condition="'$(ProjectName)'==''">BuildLogStats</ProjectName>
+        <ProjectName Condition="'$(ProjectName)'==''">BuildLens</ProjectName>
         <TargetedPlatforms>1</TargetedPlatforms>
         <AppType>Package</AppType>
     </PropertyGroup>
@@ -57,7 +57,7 @@
         <GenPackage>true</GenPackage>
         <DCC_Namespace>System;Xml;Data;Datasnap;Web;Soap;$(DCC_Namespace)</DCC_Namespace>
         <DCC_CBuilderOutput>All</DCC_CBuilderOutput>
-        <SanitizedProjectName>BuildLogStats</SanitizedProjectName>
+        <SanitizedProjectName>BuildLens</SanitizedProjectName>
         <DCC_WarningSymbol_Deprecated>false</DCC_WarningSymbol_Deprecated>
     </PropertyGroup>
     <PropertyGroup Condition="'$(Base_Win32)'!=''">
@@ -108,15 +108,15 @@
         <DCCReference Include="rtl.dcp"/>
         <DCCReference Include="vcl.dcp"/>
         <DCCReference Include="designide.dcp"/>
-        <DCCReference Include="BuildLogParser.pas"/>
-        <DCCReference Include="BuildLogHints.pas"/>
-        <DCCReference Include="BuildLogCapture.pas"/>
-        <DCCReference Include="BuildLogFrame.pas">
-            <Form>BuildLogFrame</Form>
+        <DCCReference Include="BuildLensParser.pas"/>
+        <DCCReference Include="BuildLensHints.pas"/>
+        <DCCReference Include="BuildLensCapture.pas"/>
+        <DCCReference Include="BuildLensFrame.pas">
+            <Form>BuildLensFrame</Form>
             <DesignClass>TFrame</DesignClass>
         </DCCReference>
-        <DCCReference Include="BuildLogIDEWin.pas"/>
-        <DCCReference Include="BuildLogReg.pas"/>
+        <DCCReference Include="BuildLensIDEWin.pas"/>
+        <DCCReference Include="BuildLensReg.pas"/>
         <BuildConfiguration Include="Base">
             <Key>Base</Key>
         </BuildConfiguration>
@@ -135,7 +135,7 @@
         <BorlandProject>
             <Delphi.Personality>
                 <Source>
-                    <Source Name="MainSource">BuildLogStats.dpk</Source>
+                    <Source Name="MainSource">BuildLens.dpk</Source>
                 </Source>
             </Delphi.Personality>
             <Deployment Version="4">
@@ -154,9 +154,9 @@
                         <Overwrite>true</Overwrite>
                     </Platform>
                 </DeployFile>
-                <DeployFile LocalName="C:\Users\Public\Documents\Embarcadero\Studio\23.0\Bpl\BuildLogStats.bpl" Configuration="Debug" Class="ProjectOutput">
+                <DeployFile LocalName="C:\Users\Public\Documents\Embarcadero\Studio\23.0\Bpl\BuildLens.bpl" Configuration="Debug" Class="ProjectOutput">
                     <Platform Name="Win32">
-                        <RemoteName>BuildLogStats.bpl</RemoteName>
+                        <RemoteName>BuildLens.bpl</RemoteName>
                         <Overwrite>true</Overwrite>
                     </Platform>
                 </DeployFile>

@@ -1,4 +1,4 @@
-unit BuildLogFrame;
+unit BuildLensFrame;
 
 interface
 
@@ -9,7 +9,7 @@ uses
   Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls,
   Vcl.ComCtrls, Vcl.Dialogs, Vcl.Menus, Vcl.Themes,
   ToolsAPI,
-  BuildLogParser, BuildLogHints, BuildLogCapture;
+  BuildLensParser, BuildLensHints, BuildLensCapture;
 
 type
   TCodeRow = record
@@ -30,7 +30,7 @@ type
   { Rolle einer Balkenfarbe; die Farbe selbst haengt vom IDE-Design ab. }
   TBarRole = (brError, brWarning, brHint, brNeutral);
 
-  TBuildLogFrame = class(TFrame)
+  TBuildLensFrame = class(TFrame)
     pnlTop:         TPanel;
     btnOpen:        TButton;
     btnClear:       TButton;
@@ -123,7 +123,7 @@ const
 
 { --------------------------------------------------------------------------- }
 
-constructor TBuildLogFrame.Create(AOwner: TComponent);
+constructor TBuildLensFrame.Create(AOwner: TComponent);
 begin
   inherited;
   FStats       := TBuildStats.Create;
@@ -141,7 +141,7 @@ begin
   SetCaptureListener(CaptureFinished);
 end;
 
-destructor TBuildLogFrame.Destroy;
+destructor TBuildLensFrame.Destroy;
 begin
   ClearCaptureListener(Self);
   try
@@ -164,12 +164,24 @@ const
   RECENT_SECTION = 'RecentFiles';
 
 function RecentIniPath: string;
+var
+  Base, OldIni: string;
 begin
-  Result := IncludeTrailingPathDelimiter(GetEnvironmentVariable('APPDATA'))
-            + 'BuildLogStats\recent.ini';
+  Base   := IncludeTrailingPathDelimiter(GetEnvironmentVariable('APPDATA'));
+  Result := Base + 'BuildLens\recent.ini';
+  { Einmalige Uebernahme aus dem frueheren Namen 'BuildLogStats'.
+    Fehler hier sind egal - dann startet die Liste eben leer. }
+  if not FileExists(Result) then
+  try
+    OldIni := Base + 'BuildLogStats\recent.ini';
+    if FileExists(OldIni) and ForceDirectories(ExtractFileDir(Result)) then
+      Winapi.Windows.CopyFile(PChar(OldIni), PChar(Result), True);
+  except
+    { bewusst still: nur Komfort }
+  end;
 end;
 
-procedure TBuildLogFrame.LoadRecentFiles;
+procedure TBuildLensFrame.LoadRecentFiles;
 var
   Ini: TIniFile;
   I:   Integer;
@@ -190,7 +202,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.SaveRecentFiles;
+procedure TBuildLensFrame.SaveRecentFiles;
 var
   Ini: TIniFile;
   Dir: string;
@@ -209,7 +221,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.AddRecentFile(const AFileName: string);
+procedure TBuildLensFrame.AddRecentFile(const AFileName: string);
 var
   Idx: Integer;
 begin
@@ -223,7 +235,7 @@ begin
   BuildRecentMenu;
 end;
 
-procedure TBuildLogFrame.BuildRecentMenu;
+procedure TBuildLensFrame.BuildRecentMenu;
 var
   I:    Integer;
   Item: TMenuItem;
@@ -247,7 +259,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.RecentMenuClick(Sender: TObject);
+procedure TBuildLensFrame.RecentMenuClick(Sender: TObject);
 var
   Idx: Integer;
 begin
@@ -261,7 +273,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.btnRecentClick(Sender: TObject);
+procedure TBuildLensFrame.btnRecentClick(Sender: TObject);
 var
   Pt: TPoint;
 begin
@@ -277,7 +289,7 @@ end;
 
 { --------------------------------------------------------------------------- }
 
-procedure TBuildLogFrame.btnOpenClick(Sender: TObject);
+procedure TBuildLensFrame.btnOpenClick(Sender: TObject);
 begin
   try
     if dlgOpen.Execute then
@@ -288,7 +300,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.btnClearClick(Sender: TObject);
+procedure TBuildLensFrame.btnClearClick(Sender: TObject);
 begin
   try
     Clear;
@@ -298,7 +310,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.ShowError(const AWhat: string; E: Exception);
+procedure TBuildLensFrame.ShowError(const AWhat: string; E: Exception);
 begin
   CaptureLog(AWhat + ' ' + E.ClassName + ': ' + E.Message);
   try
@@ -308,9 +320,9 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.CaptureFinished(Sender: TObject);
+procedure TBuildLensFrame.CaptureFinished(Sender: TObject);
 begin
-  { Aus dem Hilfsfenster von BuildLogCapture nach jedem gelesenen Build }
+  { Aus dem Hilfsfenster von BuildLensCapture nach jedem gelesenen Build }
   try
     ShowCapturedLog(False);
   except
@@ -319,7 +331,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.btnFromIDEClick(Sender: TObject);
+procedure TBuildLensFrame.btnFromIDEClick(Sender: TObject);
 begin
   { Reiter "Erzeugen"/"Build" des Meldungsfensters jetzt lesen
     (Rueckfall: juengste Log-Datei der Projektgruppe) }
@@ -342,7 +354,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.ShowCapturedLog(AActivate: Boolean);
+procedure TBuildLensFrame.ShowCapturedLog(AActivate: Boolean);
 begin
   if GBuildCapture = nil then Exit;
 
@@ -391,7 +403,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.LoadFromFile(const AFileName: string; AddToRecent: Boolean);
+procedure TBuildLensFrame.LoadFromFile(const AFileName: string; AddToRecent: Boolean);
 begin
   Screen.Cursor := crHourGlass;
   try
@@ -423,7 +435,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.ShowStats;
+procedure TBuildLensFrame.ShowStats;
 begin
   memoStats.Lines.BeginUpdate;
   try
@@ -630,7 +642,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.RefreshOverview;
+procedure TBuildLensFrame.RefreshOverview;
 { Nach jedem Neuaufbau der Statistik (Build, Log oeffnen, Leeren). }
 begin
   FOvHasData := True;
@@ -643,7 +655,7 @@ begin
   pbOverview.Invalidate;
 end;
 
-procedure TBuildLogFrame.PaintOverview(ACanvas: TCanvas; const ARect: TRect);
+procedure TBuildLensFrame.PaintOverview(ACanvas: TCanvas; const ARect: TRect);
 const
   GAP = 8;
 var
@@ -710,7 +722,7 @@ begin
     PairsToItems(FOvSymbols, False, brWarning, Back, Fore), Back, Fore);
 end;
 
-procedure TBuildLogFrame.pbOverviewPaint(Sender: TObject);
+procedure TBuildLensFrame.pbOverviewPaint(Sender: TObject);
 begin
   { Paint-Handler: nie eine Ausnahme in die IDE durchlassen. Hier nur
     protokollieren - eine Statuszeile zu setzen loeste neues Zeichnen aus. }
@@ -724,7 +736,7 @@ end;
 
 { --------------------------------------------------------------------------- }
 
-procedure TBuildLogFrame.BuildCodeRows;
+procedure TBuildLensFrame.BuildCodeRows;
 var
   CodeMap: TDictionary<string, Integer>;   { Code -> Index in FCodeRows }
   I:       Integer;
@@ -759,7 +771,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.ApplySortAndFill;
+procedure TBuildLensFrame.ApplySortAndFill;
 var
   SortCol: Integer;
   SortAsc: Boolean;
@@ -800,7 +812,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.lvCodesColumnClick(Sender: TObject; Column: TListColumn);
+procedure TBuildLensFrame.lvCodesColumnClick(Sender: TObject; Column: TListColumn);
 begin
   try
     if FSortCol = Column.Index then
@@ -819,7 +831,7 @@ end;
 
 { --------------------------------------------------------------------------- }
 
-procedure TBuildLogFrame.PopulateCodeCombo;
+procedure TBuildLensFrame.PopulateCodeCombo;
 var
   Codes: TList<string>;
   I:     Integer;
@@ -855,7 +867,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.FilterByCode(const ACode: string);
+procedure TBuildLensFrame.FilterByCode(const ACode: string);
 var
   I:     Integer;
   Count: Integer;
@@ -884,7 +896,7 @@ begin
   lblHintTitle.Visible := Hint <> '';
 end;
 
-procedure TBuildLogFrame.ApplyCodeSort;
+procedure TBuildLensFrame.ApplyCodeSort;
 var
   SortCol: Integer;
   SortAsc: Boolean;
@@ -926,7 +938,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.lvCodeResultColumnClick(Sender: TObject; Column: TListColumn);
+procedure TBuildLensFrame.lvCodeResultColumnClick(Sender: TObject; Column: TListColumn);
 begin
   try
     if FCodeSortCol = Column.Index then
@@ -943,7 +955,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.btnFilterClick(Sender: TObject);
+procedure TBuildLensFrame.btnFilterClick(Sender: TObject);
 var
   Code: string;
 begin
@@ -958,7 +970,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.cmbCodeChange(Sender: TObject);
+procedure TBuildLensFrame.cmbCodeChange(Sender: TObject);
 begin
   try
     if cmbCode.ItemIndex >= 0 then
@@ -973,7 +985,7 @@ end;
 {  IDE-Navigation                                                              }
 { --------------------------------------------------------------------------- }
 
-function TBuildLogFrame.FindFileInProjectGroup(const AFileName: string): string;
+function TBuildLensFrame.FindFileInProjectGroup(const AFileName: string): string;
 var
   ModSvc:    IOTAModuleServices;
   ProjGroup: IOTAProjectGroup;
@@ -1004,7 +1016,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.OpenAndNavigate(const AFullPath: string; ALine: Integer);
+procedure TBuildLensFrame.OpenAndNavigate(const AFullPath: string; ALine: Integer);
 var
   ActionSvc: IOTAActionServices;
   ModSvc:    IOTAModuleServices;
@@ -1037,7 +1049,7 @@ begin
     end;
 end;
 
-procedure TBuildLogFrame.lvCodeResultSelectItem(Sender: TObject;
+procedure TBuildLensFrame.lvCodeResultSelectItem(Sender: TObject;
   Item: TListItem; Selected: Boolean);
 begin
   try
@@ -1051,7 +1063,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.lvCodeResultDblClick(Sender: TObject);
+procedure TBuildLensFrame.lvCodeResultDblClick(Sender: TObject);
 var
   Item:     TListItem;
   FileName: string;
@@ -1081,7 +1093,7 @@ begin
   end;
 end;
 
-procedure TBuildLogFrame.Clear;
+procedure TBuildLensFrame.Clear;
 begin
   memoLog.Clear;
   memoStats.Clear;

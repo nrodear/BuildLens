@@ -1,8 +1,8 @@
-unit BuildLogHints;
+unit BuildLensHints;
 
 {
   Fix-Vorschlaege fuer bekannte Delphi-Compiler-Codes (dcc32/dcc64).
-  Wird im BuildLog-Fenster angezeigt, wenn ein Code gefiltert wird.
+  Wird im BuildLens-Fenster angezeigt, wenn ein Code gefiltert wird.
 }
 
 interface

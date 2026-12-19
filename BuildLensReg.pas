@@ -1,9 +1,9 @@
-unit BuildLogReg;
+unit BuildLensReg;
 
 {
   Delphi-Package-Registrierung.
 
-  Fuegt unter "Ansicht" (View) den Menuepunkt "Build Log" ein.
+  Fuegt unter "Ansicht" (View) den Menuepunkt "BuildLens" ein.
   Ein Klick darauf oeffnet das dockbare IDE-Toolfenster.
 }
 
@@ -17,20 +17,20 @@ uses
   System.SysUtils, System.Classes, System.IOUtils,
   Vcl.Menus,
   ToolsAPI,
-  BuildLogIDEWin, BuildLogCapture;
+  BuildLensIDEWin, BuildLensCapture;
 
 { --------------------------------------------------------------------------- }
 
 type
-  TBuildLogMenuAction = class
+  TBuildLensMenuAction = class
     procedure OnMenuClick(Sender: TObject);
   end;
 
-procedure TBuildLogMenuAction.OnMenuClick(Sender: TObject);
+procedure TBuildLensMenuAction.OnMenuClick(Sender: TObject);
 begin
   { Klick-Handler: eine Ausnahme darf nie in die IDE durchschlagen. }
   try
-    ShowBuildLogWindow;
+    ShowBuildLensWindow;
   except
     on E: Exception do
       CaptureLog('menu ' + E.ClassName + ': ' + E.Message);
@@ -38,7 +38,7 @@ begin
 end;
 
 var
-  GMenuAction: TBuildLogMenuAction = nil;
+  GMenuAction: TBuildLensMenuAction = nil;
   GMenuItem:   TMenuItem = nil;
 
 { --------------------------------------------------------------------------- }
@@ -52,7 +52,7 @@ var
   I:        Integer;
   Caption:  string;
 begin
-  RegisterBuildLogWindow;
+  RegisterBuildLensWindow;
 
   if not Supports(BorlandIDEServices, INTAServices, NTASvc) then Exit;
 
@@ -73,11 +73,11 @@ begin
   if ViewMenu = nil then Exit;
 
   if GMenuAction = nil then
-    GMenuAction := TBuildLogMenuAction.Create;
+    GMenuAction := TBuildLensMenuAction.Create;
 
   Item         := TMenuItem.Create(nil);
-  Item.Caption := '&Build Log Stats';
-  Item.Name    := 'miBuildLog';
+  Item.Caption := '&BuildLens';
+  Item.Name    := 'miBuildLens';
   Item.OnClick := GMenuAction.OnMenuClick;
   ViewMenu.Add(Item);
   GMenuItem := Item;
@@ -89,7 +89,7 @@ begin
       procedure
       begin
         try
-          ShowBuildLogWindow;
+          ShowBuildLensWindow;
         except
           on E: Exception do
             CaptureLog('debug.showwin ' + E.ClassName + ': ' + E.Message);
@@ -99,7 +99,7 @@ end;
 
 initialization
 finalization
-  UnregisterBuildLogWindow;
+  UnregisterBuildLensWindow;
 
   if Assigned(GMenuItem) then
   begin

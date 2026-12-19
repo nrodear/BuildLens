@@ -1,8 +1,8 @@
-unit BuildLogIDEWin;
+unit BuildLensIDEWin;
 
 {
   INTACustomDockableForm-Implementierung.
-  Kapselt das TBuildLogFrame in ein dockbares IDE-Toolfenster.
+  Kapselt das TBuildLensFrame in ein dockbares IDE-Toolfenster.
 }
 
 interface
@@ -14,12 +14,12 @@ uses
   Vcl.Menus, Vcl.ComCtrls,
   DesignIntf,
   ToolsAPI,
-  BuildLogFrame, BuildLogCapture;
+  BuildLensFrame, BuildLensCapture;
 
 type
-  TBuildLogDockHelper = class(TInterfacedObject, INTACustomDockableForm)
+  TBuildLensDockHelper = class(TInterfacedObject, INTACustomDockableForm)
   private
-    FFrame: TBuildLogFrame;
+    FFrame: TBuildLensFrame;
   public
     { INTACustomDockableForm }
     function  GetCaption: string;
@@ -38,29 +38,29 @@ type
     function  GetEditState: TEditState;
     function  EditAction(Action: TEditAction): Boolean;
 
-    property Frame: TBuildLogFrame read FFrame;
+    property Frame: TBuildLensFrame read FFrame;
   end;
 
 var
   GDockHelper:    INTACustomDockableForm = nil;
-  GDockHelperObj: TBuildLogDockHelper    = nil;
+  GDockHelperObj: TBuildLensDockHelper    = nil;
 
-procedure ShowBuildLogWindow;
-procedure RegisterBuildLogWindow;
-procedure UnregisterBuildLogWindow;
+procedure ShowBuildLensWindow;
+procedure RegisterBuildLensWindow;
+procedure UnregisterBuildLensWindow;
 
 implementation
 
 { --------------------------------------------------------------------------- }
 
-procedure RegisterBuildLogWindow;
+procedure RegisterBuildLensWindow;
 var
   NTASvc270: INTAServices270;
 begin
   if not Supports(BorlandIDEServices, INTAServices270, NTASvc270) then Exit;
   if GDockHelper = nil then
   begin
-    GDockHelperObj := TBuildLogDockHelper.Create;
+    GDockHelperObj := TBuildLensDockHelper.Create;
     GDockHelper    := GDockHelperObj;
   end;
   NTASvc270.RegisterDockableForm(GDockHelper);
@@ -69,7 +69,7 @@ begin
   RegisterBuildCapture;
 end;
 
-procedure UnregisterBuildLogWindow;
+procedure UnregisterBuildLensWindow;
 var
   NTASvc270: INTAServices270;
 begin
@@ -83,7 +83,7 @@ begin
   GDockHelperObj := nil;
 end;
 
-procedure ShowBuildLogWindow;
+procedure ShowBuildLensWindow;
 var
   NTASvc270: INTAServices270;
   DockForm:  TCustomForm;
@@ -92,7 +92,7 @@ begin
 
   if GDockHelper = nil then
   begin
-    GDockHelperObj := TBuildLogDockHelper.Create;
+    GDockHelperObj := TBuildLensDockHelper.Create;
     GDockHelper    := GDockHelperObj;
     NTASvc270.RegisterDockableForm(GDockHelper);
   end;
@@ -103,22 +103,22 @@ begin
 end;
 
 { --------------------------------------------------------------------------- }
-{  TBuildLogDockHelper                                                         }
+{  TBuildLensDockHelper                                                         }
 { --------------------------------------------------------------------------- }
 
-function TBuildLogDockHelper.GetCaption: string;
+function TBuildLensDockHelper.GetCaption: string;
 begin
-  Result := 'Build Log Stats';
+  Result := 'BuildLens';
 end;
 
-function TBuildLogDockHelper.GetFrameClass: TCustomFrameClass;
+function TBuildLensDockHelper.GetFrameClass: TCustomFrameClass;
 begin
-  Result := TBuildLogFrame;
+  Result := TBuildLensFrame;
 end;
 
-procedure TBuildLogDockHelper.FrameCreated(AFrame: TCustomFrame);
+procedure TBuildLensDockHelper.FrameCreated(AFrame: TCustomFrame);
 begin
-  FFrame := AFrame as TBuildLogFrame;
+  FFrame := AFrame as TBuildLensFrame;
   { Der Frame folgt der Fenstergroesse (sonst bleibt er 800 px breit und
     wird rechts abgeschnitten - die Uebersicht skaliert mit ihm). }
   try
@@ -129,43 +129,43 @@ begin
   end;
 end;
 
-function TBuildLogDockHelper.GetIdentifier: string;
+function TBuildLensDockHelper.GetIdentifier: string;
 begin
-  Result := 'BuildLog.IDEFenster';
+  Result := 'BuildLens.IDEFenster';
 end;
 
-function TBuildLogDockHelper.GetMenuActionList: TCustomActionList;
-begin
-  Result := nil;
-end;
-
-function TBuildLogDockHelper.GetMenuImageList: TCustomImageList;
+function TBuildLensDockHelper.GetMenuActionList: TCustomActionList;
 begin
   Result := nil;
 end;
 
-procedure TBuildLogDockHelper.CustomizePopupMenu(PopupMenu: TPopupMenu);
-begin
-end;
-
-function TBuildLogDockHelper.GetToolBarActionList: TCustomActionList;
+function TBuildLensDockHelper.GetMenuImageList: TCustomImageList;
 begin
   Result := nil;
 end;
 
-function TBuildLogDockHelper.GetToolBarImageList: TCustomImageList;
+procedure TBuildLensDockHelper.CustomizePopupMenu(PopupMenu: TPopupMenu);
+begin
+end;
+
+function TBuildLensDockHelper.GetToolBarActionList: TCustomActionList;
 begin
   Result := nil;
 end;
 
-procedure TBuildLogDockHelper.CustomizeToolBar(ToolBar: TToolBar);
+function TBuildLensDockHelper.GetToolBarImageList: TCustomImageList;
+begin
+  Result := nil;
+end;
+
+procedure TBuildLensDockHelper.CustomizeToolBar(ToolBar: TToolBar);
 begin
 end;
 
 const
-  CSection = 'BuildLog.IDEFenster';
+  CSection = 'BuildLens.IDEFenster';
 
-procedure TBuildLogDockHelper.LoadWindowState(Desktop: TCustomIniFile;
+procedure TBuildLensDockHelper.LoadWindowState(Desktop: TCustomIniFile;
   const Section: string);
 var
   F: TCustomForm;
@@ -179,7 +179,7 @@ begin
   F.Height := Desktop.ReadInteger(Section, CSection + '.Height', F.Height);
 end;
 
-procedure TBuildLogDockHelper.SaveWindowState(Desktop: TCustomIniFile;
+procedure TBuildLensDockHelper.SaveWindowState(Desktop: TCustomIniFile;
   const Section: string; IsProject: Boolean);
 var
   F: TCustomForm;
@@ -193,12 +193,12 @@ begin
   Desktop.WriteInteger(Section, CSection + '.Height', F.Height);
 end;
 
-function TBuildLogDockHelper.GetEditState: TEditState;
+function TBuildLensDockHelper.GetEditState: TEditState;
 begin
   Result := [];
 end;
 
-function TBuildLogDockHelper.EditAction(Action: TEditAction): Boolean;
+function TBuildLensDockHelper.EditAction(Action: TEditAction): Boolean;
 begin
   Result := False;
 end;

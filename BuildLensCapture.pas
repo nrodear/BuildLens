@@ -1,4 +1,4 @@
-unit BuildLogCapture;
+unit BuildLensCapture;
 
 {
   Liest nach jedem Build in der IDE das Build-Log - so wie reDelphix
@@ -59,8 +59,8 @@ unit BuildLogCapture;
 
   FEHLT ETWAS (IDE-Update benennt Reiter/Menueeintraege um): sichtbar
   melden, nie still - Status (Statuszeile im Toolfenster), OutputDebugString
-  (Praefix 'BuildLogStats') und einmal je IDE-Sitzung eine Titelzeile in
-  der eigenen Gruppe 'Build Log Stats' des Meldungsfensters.
+  (Praefix 'BuildLens') und einmal je IDE-Sitzung eine Titelzeile in
+  der eigenen Gruppe 'BuildLens' des Meldungsfensters.
 
   RUECKFALL: scheitert das Lesen, wird die juengste *.log-/*.all-Datei in
   den Verzeichnissen der Projektgruppe geladen - nur eine, die nach dem
@@ -170,7 +170,7 @@ procedure UnregisterBuildCapture;
 procedure SetCaptureListener(const AEvent: TNotifyEvent);
 procedure ClearCaptureListener(AOwner: TObject);
 
-{ Debug-Ausgabe mit Praefix 'BuildLogStats ' (OutputDebugString). }
+{ Debug-Ausgabe mit Praefix 'BuildLens ' (OutputDebugString). }
 procedure CaptureLog(const AText: string);
 
 implementation
@@ -178,7 +178,7 @@ implementation
 uses
   System.IOUtils, System.TypInfo, System.Rtti, System.StrUtils,
   Vcl.Menus, Vcl.Clipbrd,
-  BuildLogParser;
+  BuildLensParser;
 
 const
   WM_READ_MESSAGES  = WM_USER + 1;  { eigenes Hilfsfenster - Wert frei }
@@ -187,7 +187,7 @@ const
   DEFER_INTERVAL_MS = 1000;
   MESSAGE_VIEW_FORM = 'TMessageViewForm';
   MESSAGE_TREE_PART = 'MessageTreeView';
-  OWN_GROUP         = 'Build Log Stats';
+  OWN_GROUP         = 'BuildLens';
   { Gemessen D12+D13 (reDelphix Stufe 0); weitere Namen nur nach Messung. }
   SELECT_ALL_NAMES : array[0..1] of string = ('EditSelectAll', 'MVSelectAll');
   COPY_NAMES       : array[0..1] of string = ('EditCopyItem', 'MVCopyItem');
@@ -251,7 +251,7 @@ procedure CaptureLog(const AText: string);
 var
   Dir: string;
 begin
-  OutputDebugString(PChar('BuildLogStats ' + AText));
+  OutputDebugString(PChar('BuildLens ' + AText));
   try
     Dir := BridgeDir;
     if FileExists(TPath.Combine(Dir, 'debug.on')) then
@@ -1262,7 +1262,7 @@ begin
     Group := Services.GetGroup(OWN_GROUP);
     if not Assigned(Group) then
       Group := Services.AddMessageGroup(OWN_GROUP);
-    Services.AddTitleMessage('Build Log Stats konnte das Build-Log nicht aus ' +
+    Services.AddTitleMessage('BuildLens konnte das Build-Log nicht aus ' +
       'dem Meldungsfenster lesen: ' + AReason + '. Rueckfall auf *.log-Dateien; ' +
       'dieser Hinweis erscheint einmal je IDE-Sitzung.', Group);
   except
@@ -1756,7 +1756,7 @@ end;
 initialization
 
 finalization
-  { Netz fuer den Fall, dass der Abbau ueber BuildLogIDEWin nie lief. }
+  { Netz fuer den Fall, dass der Abbau ueber BuildLensIDEWin nie lief. }
   UnregisterBuildCapture;
 
 end.

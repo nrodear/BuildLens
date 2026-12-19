@@ -1,4 +1,4 @@
-package BuildLogStats;
+package BuildLens;
 
 {$R *.res}
 {$ALIGN 8}
@@ -22,7 +22,7 @@ package BuildLogStats;
 {$WRITEABLECONST OFF}
 {$MINENUMSIZE 1}
 {$IMAGEBASE $400000}
-{$DESCRIPTION 'Build Log IDE Fenster Plugin'}
+{$DESCRIPTION 'BuildLens IDE-Plugin'}
 {$IMPLICITBUILD OFF}
 
 requires
@@ -31,11 +31,11 @@ requires
   designide;
 
 contains
-  BuildLogParser  in 'BuildLogParser.pas',
-  BuildLogHints   in 'BuildLogHints.pas',
-  BuildLogCapture in 'BuildLogCapture.pas',
-  BuildLogFrame   in 'BuildLogFrame.pas'  {BuildLogFrame: TFrame},
-  BuildLogIDEWin  in 'BuildLogIDEWin.pas',
-  BuildLogReg     in 'BuildLogReg.pas';
+  BuildLensParser  in 'BuildLensParser.pas',
+  BuildLensHints   in 'BuildLensHints.pas',
+  BuildLensCapture in 'BuildLensCapture.pas',
+  BuildLensFrame   in 'BuildLensFrame.pas'  {BuildLensFrame: TFrame},
+  BuildLensIDEWin  in 'BuildLensIDEWin.pas',
+  BuildLensReg     in 'BuildLensReg.pas';
 
 end.
