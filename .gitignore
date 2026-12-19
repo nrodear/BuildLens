@@ -47,3 +47,6 @@ __recovery/
 # Sonstiges
 *.zip
 modules/
+
+# Analyse-Werkzeuge
+.scannerwork/

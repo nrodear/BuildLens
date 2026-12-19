@@ -14,10 +14,10 @@ procedure Register;
 implementation
 
 uses
-  System.SysUtils,
+  System.SysUtils, System.Classes, System.IOUtils,
   Vcl.Menus,
   ToolsAPI,
-  BuildLogIDEWin;
+  BuildLogIDEWin, BuildLogCapture;
 
 { --------------------------------------------------------------------------- }
 
@@ -28,7 +28,13 @@ type
 
 procedure TBuildLogMenuAction.OnMenuClick(Sender: TObject);
 begin
-  ShowBuildLogWindow;
+  { Klick-Handler: eine Ausnahme darf nie in die IDE durchschlagen. }
+  try
+    ShowBuildLogWindow;
+  except
+    on E: Exception do
+      CaptureLog('menu ' + E.ClassName + ': ' + E.Message);
+  end;
 end;
 
 var
@@ -75,6 +81,20 @@ begin
   Item.OnClick := GMenuAction.OnMenuClick;
   ViewMenu.Add(Item);
   GMenuItem := Item;
+
+  { Nur zum Testen: liegt %TEMP%\DelphiBuildBridge\debug.showwin, geht das
+    Fenster nach dem Laden des Packages von selbst auf. }
+  if FileExists(TPath.Combine(TPath.GetTempPath, 'DelphiBuildBridge\debug.showwin')) then
+    TThread.ForceQueue(nil,
+      procedure
+      begin
+        try
+          ShowBuildLogWindow;
+        except
+          on E: Exception do
+            CaptureLog('debug.showwin ' + E.ClassName + ': ' + E.Message);
+        end;
+      end);
 end;
 
 initialization

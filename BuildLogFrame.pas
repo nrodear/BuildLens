@@ -5,9 +5,9 @@ interface
 uses
   Winapi.Windows,
   System.SysUtils, System.Classes, System.IniFiles, System.Types,
-  System.Generics.Collections, System.Generics.Defaults,
-  Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls,
-  Vcl.ComCtrls, Vcl.Dialogs, Vcl.Menus,
+  System.Generics.Collections, System.Generics.Defaults, System.Math,
+  Vcl.Graphics, Vcl.Controls, Vcl.Forms, Vcl.StdCtrls, Vcl.ExtCtrls,
+  Vcl.ComCtrls, Vcl.Dialogs, Vcl.Menus, Vcl.Themes,
   ToolsAPI,
   BuildLogParser, BuildLogHints, BuildLogCapture;
 
@@ -19,10 +19,22 @@ type
     Desc:  string;
   end;
 
+  { Ein Balken der Uebersicht. }
+  TChartItem = record
+    Text:  string;
+    Value: Integer;
+    Color: TColor;
+  end;
+  TChartItems = TArray<TChartItem>;
+
+  { Rolle einer Balkenfarbe; die Farbe selbst haengt vom IDE-Design ab. }
+  TBarRole = (brError, brWarning, brHint, brNeutral);
+
   TBuildLogFrame = class(TFrame)
     pnlTop:         TPanel;
     btnOpen:        TButton;
     btnClear:       TButton;
+    btnFromIDE:     TButton;
     lblInfo:        TLabel;
     lblErrorSummary: TLabel;
     pgcMain:        TPageControl;
@@ -49,11 +61,9 @@ type
     dlgOpen:        TOpenDialog;
     mnuRecent:      TPopupMenu;
     btnRecent:      TButton;
-    cmbScope:       TComboBox;
-    btnBuild:       TButton;
-    pbBuild:        TProgressBar;
-    lblBuildScope:  TLabel;
-    lblBuildStatus: TLabel;
+    tsUebersicht:   TTabSheet;
+    pbOverview:     TPaintBox;
+    procedure pbOverviewPaint(Sender: TObject);
     procedure btnOpenClick(Sender: TObject);
     procedure btnClearClick(Sender: TObject);
     procedure btnRecentClick(Sender: TObject);
@@ -64,7 +74,6 @@ type
     procedure lvCodeResultDblClick(Sender: TObject);
     procedure lvCodeResultSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
     procedure btnFromIDEClick(Sender: TObject);
-    procedure btnBuildClick(Sender: TObject);
   private
     FStats:       TBuildStats;
     FCodeRows:    TArray<TCodeRow>;
@@ -74,8 +83,17 @@ type
     FCodeSortAsc: Boolean;
     FCodeMsgs:    TArray<TBuildMessage>;
     FRecentFiles: TStringList;
-    function  RunMSBuild(const ATarget, AConfig, APlatform, ALogFile: string): Boolean;
-    procedure LoadCapturedLog;
+    { Uebersicht (Reiter 1): beim Neuaufbau der Statistik gefuellt }
+    FOvHasData:   Boolean;
+    FOvTotals:    array[TMessageKind] of Integer;
+    FOvCodes:     TArray<TCountPair>;
+    FOvFiles:     TArray<TCountPair>;
+    FOvSymbols:   TArray<TCountPair>;
+    procedure RefreshOverview;
+    procedure PaintOverview(ACanvas: TCanvas; const ARect: TRect);
+    procedure ShowCapturedLog(AActivate: Boolean);
+    procedure CaptureFinished(Sender: TObject);
+    procedure ShowError(const AWhat: string; E: Exception);
     procedure LoadRecentFiles;
     procedure SaveRecentFiles;
     procedure AddRecentFile(const AFileName: string);
@@ -93,7 +111,6 @@ type
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
     procedure LoadFromFile(const AFileName: string; AddToRecent: Boolean = True);
-    procedure LoadFromCapture;
     procedure Clear;
   end;
 
@@ -113,13 +130,26 @@ begin
   FSortCol     := 2;
   FSortAsc     := False;
   FRecentFiles := TStringList.Create;
-  LoadRecentFiles;
-  BuildRecentMenu;
+  try
+    LoadRecentFiles;
+    BuildRecentMenu;
+  except
+    on E: Exception do
+      ShowError('Zuletzt-Liste laden', E);
+  end;
+  { Nach jedem IDE-Build das gelesene Log automatisch anzeigen }
+  SetCaptureListener(CaptureFinished);
 end;
 
 destructor TBuildLogFrame.Destroy;
 begin
-  SaveRecentFiles;
+  ClearCaptureListener(Self);
+  try
+    SaveRecentFiles;
+  except
+    on E: Exception do
+      CaptureLog('SaveRecentFiles ' + E.Message);
+  end;
   FRecentFiles.Free;
   FStats.Free;
   inherited;
@@ -221,59 +251,110 @@ procedure TBuildLogFrame.RecentMenuClick(Sender: TObject);
 var
   Idx: Integer;
 begin
-  Idx := (Sender as TMenuItem).Tag;
-  if (Idx >= 0) and (Idx < FRecentFiles.Count) then
-    LoadFromFile(FRecentFiles[Idx]);
+  try
+    Idx := (Sender as TMenuItem).Tag;
+    if (Idx >= 0) and (Idx < FRecentFiles.Count) then
+      LoadFromFile(FRecentFiles[Idx]);
+  except
+    on E: Exception do
+      ShowError('RecentMenuClick', E);
+  end;
 end;
 
 procedure TBuildLogFrame.btnRecentClick(Sender: TObject);
 var
   Pt: TPoint;
 begin
-  BuildRecentMenu;
-  Pt := btnRecent.ClientToScreen(Point(0, btnRecent.Height));
-  mnuRecent.Popup(Pt.X, Pt.Y);
+  try
+    BuildRecentMenu;
+    Pt := btnRecent.ClientToScreen(Point(0, btnRecent.Height));
+    mnuRecent.Popup(Pt.X, Pt.Y);
+  except
+    on E: Exception do
+      ShowError('btnRecentClick', E);
+  end;
 end;
 
 { --------------------------------------------------------------------------- }
 
 procedure TBuildLogFrame.btnOpenClick(Sender: TObject);
 begin
-  if dlgOpen.Execute then
-    LoadFromFile(dlgOpen.FileName);
+  try
+    if dlgOpen.Execute then
+      LoadFromFile(dlgOpen.FileName);
+  except
+    on E: Exception do
+      ShowError('btnOpenClick', E);
+  end;
 end;
 
 procedure TBuildLogFrame.btnClearClick(Sender: TObject);
 begin
-  Clear;
+  try
+    Clear;
+  except
+    on E: Exception do
+      ShowError('btnClearClick', E);
+  end;
 end;
 
-procedure TBuildLogFrame.LoadFromCapture;
+procedure TBuildLogFrame.ShowError(const AWhat: string; E: Exception);
 begin
-  if (GBuildCapture = nil) or (GBuildCapture.FoundFile = '') then Exit;
-  LoadFromFile(GBuildCapture.FoundFile);
-  lblErrorSummary.Caption := Format('%d Fehler  |  %d Warnungen  |  %d Hinweise',
-    [FStats.TotalErrors, FStats.TotalWarnings, FStats.TotalHints]);
+  CaptureLog(AWhat + ' ' + E.ClassName + ': ' + E.Message);
+  try
+    lblStatus.Caption := AWhat + ': ' + E.Message;
+  except
+    { Anzeige darf nie selbst durchschlagen }
+  end;
+end;
+
+procedure TBuildLogFrame.CaptureFinished(Sender: TObject);
+begin
+  { Aus dem Hilfsfenster von BuildLogCapture nach jedem gelesenen Build }
+  try
+    ShowCapturedLog(False);
+  except
+    on E: Exception do
+      ShowError('Build-Log anzeigen', E);
+  end;
 end;
 
 procedure TBuildLogFrame.btnFromIDEClick(Sender: TObject);
 begin
-  LoadCapturedLog;
+  { Reiter "Erzeugen"/"Build" des Meldungsfensters jetzt lesen
+    (Rueckfall: juengste Log-Datei der Projektgruppe) }
+  try
+    if GBuildCapture = nil then
+    begin
+      lblStatus.Caption := 'Build-Mitschnitt nicht aktiv (ToolsAPI nicht verfuegbar).';
+      Exit;
+    end;
+    Screen.Cursor := crHourGlass;
+    try
+      GBuildCapture.ReadNow(False);
+    finally
+      Screen.Cursor := crDefault;
+    end;
+    ShowCapturedLog(True);
+  except
+    on E: Exception do
+      ShowError('Aus IDE-Meldungen', E);
+  end;
 end;
 
-procedure TBuildLogFrame.LoadCapturedLog;
+procedure TBuildLogFrame.ShowCapturedLog(AActivate: Boolean);
 begin
   if GBuildCapture = nil then Exit;
 
-  if GBuildCapture.Lines.Count = 0 then
-    GBuildCapture.ScanForLogFile;
-
-  if GBuildCapture.Lines.Count = 0 then
+  if GBuildCapture.Source = csNone then
   begin
-    if GBuildCapture.FoundFile = '' then
-      lblStatus.Caption := 'Keine Log-Datei gefunden. Bitte zuerst einen Build starten.'
+    { Nichts gelesen: alte Anzeige stehen lassen, nur den Grund melden.
+      (Wurde der Reiter gelesen, aber ohne Meldungen, wird das leere
+      Ergebnis gezeigt - Source = csMessageView, Lines leer.) }
+    if GBuildCapture.Status <> '' then
+      lblStatus.Caption := GBuildCapture.Status
     else
-      lblStatus.Caption := Format('Datei leer: %s', [GBuildCapture.FoundFile]);
+      lblStatus.Caption := 'Kein Build-Log gefunden. Bitte zuerst einen Build starten.';
     Exit;
   end;
 
@@ -289,194 +370,24 @@ begin
     FStats.Clear;
     FStats.ParseLines(GBuildCapture.Lines);
     ShowStats;
+    RefreshOverview;
     BuildCodeRows;
     ApplySortAndFill;
     PopulateCodeCombo;
     if cmbCode.Items.Count > 0 then
-      FilterByCode(cmbCode.Items[0]);
+      FilterByCode(cmbCode.Items[0])
+    else
+      FilterByCode('');
 
-    lblInfo.Caption := Format('%s', [ExtractFileName(GBuildCapture.FoundFile)]);
+    lblInfo.Caption := GBuildCapture.SourceName;
     lblErrorSummary.Caption := Format('%d Fehler  |  %d Warnungen  |  %d Hinweise',
       [FStats.TotalErrors, FStats.TotalWarnings, FStats.TotalHints]);
-    lblStatus.Caption := '';
-    pgcMain.ActivePage := tsCode;
+    { Status: '' oder der Hinweis, warum nur der Rueckfall griff }
+    lblStatus.Caption := GBuildCapture.Status;
+    if AActivate then
+      pgcMain.ActivePage := tsCode;
   finally
     Screen.Cursor := crDefault;
-  end;
-end;
-
-function TBuildLogFrame.RunMSBuild(const ATarget, AConfig, APlatform,
-  ALogFile: string): Boolean;
-var
-  BDS, RsVars, BatFile, CmdLine: string;
-  SL:       TStringList;
-  SI:       TStartupInfo;
-  PI:       TProcessInformation;
-  ExitCode: Cardinal;
-begin
-  Result := False;
-
-  BDS := GetEnvironmentVariable('BDS');
-  if BDS = '' then
-  begin
-    lblStatus.Caption := 'Umgebungsvariable BDS nicht gesetzt - kein RAD-Studio-Kontext.';
-    Exit;
-  end;
-  RsVars := IncludeTrailingPathDelimiter(BDS) + 'bin\rsvars.bat';
-  if not FileExists(RsVars) then
-  begin
-    lblStatus.Caption := 'rsvars.bat nicht gefunden: ' + RsVars;
-    Exit;
-  end;
-
-  { rsvars.bat setzt die MSBuild-Umgebung; /flp schreibt das vollstaendige Log
-    in eine Datei, die anschliessend geparst wird. Aufruf ueber eine temporaere
-    Batch-Datei, um das fragile cmd-Quoting zu vermeiden. }
-  BatFile := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP'))
-             + 'BuildLogStats_run.bat';
-  SL := TStringList.Create;
-  try
-    SL.Add('@echo off');
-    SL.Add(Format('call "%s"', [RsVars]));
-    SL.Add(Format('msbuild "%s" /t:Build /p:Config=%s /p:Platform=%s ' +
-      '/nologo /clp:NoSummary /flp:logfile="%s";Verbosity=normal;Encoding=UTF-8',
-      [ATarget, AConfig, APlatform, ALogFile]));
-    SL.SaveToFile(BatFile, TEncoding.ASCII);
-  finally
-    SL.Free;
-  end;
-
-  CmdLine := Format('cmd.exe /C "%s"', [BatFile]);
-  UniqueString(CmdLine);   { CreateProcessW darf den Puffer beschreiben }
-
-  FillChar(SI, SizeOf(SI), 0);
-  SI.cb          := SizeOf(SI);
-  SI.dwFlags     := STARTF_USESHOWWINDOW;
-  SI.wShowWindow := SW_HIDE;
-  FillChar(PI, SizeOf(PI), 0);
-
-  if not CreateProcess(nil, PChar(CmdLine), nil, nil, False, CREATE_NO_WINDOW,
-       nil, PChar(ExtractFilePath(ATarget)), SI, PI) then
-  begin
-    lblStatus.Caption := 'msbuild-Prozess konnte nicht gestartet werden.';
-    Exit;
-  end;
-  try
-    { Warten und dabei die Nachrichtenschleife bedienen, damit die UI
-      (inkl. Marquee-Progressbar) waehrend des Builds reagiert. }
-    while MsgWaitForMultipleObjects(1, PI.hProcess, False, INFINITE,
-            QS_ALLINPUT) = WAIT_OBJECT_0 + 1 do
-      Application.ProcessMessages;
-    if GetExitCodeProcess(PI.hProcess, ExitCode) then
-      Result := ExitCode = 0;
-  finally
-    CloseHandle(PI.hThread);
-    CloseHandle(PI.hProcess);
-    System.SysUtils.DeleteFile(BatFile);
-  end;
-end;
-
-procedure TBuildLogFrame.btnBuildClick(Sender: TObject);
-var
-  ModSvc:  IOTAModuleServices;
-  Group:   IOTAProjectGroup;
-  Proj:    IOTAProject;
-  Target:  string;
-  Cfg:     string;
-  Plat:    string;
-  LogFile: string;
-  OK:      Boolean;
-  I:       Integer;
-begin
-  if not Supports(BorlandIDEServices, IOTAModuleServices, ModSvc) then
-  begin
-    lblBuildStatus.Caption := 'ToolsAPI nicht verfuegbar.';
-    Exit;
-  end;
-
-  { Projektgruppe ermitteln (gleiche Methode wie in FindFileInProjectGroup) }
-  Group := nil;
-  for I := 0 to ModSvc.ModuleCount - 1 do
-    if Supports(ModSvc.Modules[I], IOTAProjectGroup, Group) then Break;
-  if Group = nil then
-  begin
-    lblBuildStatus.Caption := 'Kein Projekt / keine Projektgruppe geladen.';
-    Exit;
-  end;
-
-  Proj := Group.ActiveProject;
-  if Proj = nil then
-  begin
-    lblBuildStatus.Caption := 'Kein aktives Projekt.';
-    Exit;
-  end;
-
-  { Ziel je nach Scope: Einzelprojekt (.dproj) oder ganze Gruppe (.groupproj);
-    Config/Plattform aus dem aktiven Projekt = "eingestellte Variante". }
-  if cmbScope.ItemIndex = 1 then
-    Target := Group.FileName
-  else
-    Target := Proj.FileName;
-
-  Cfg  := Proj.CurrentConfiguration;
-  Plat := Proj.CurrentPlatform;
-  if Cfg  = '' then Cfg  := 'Debug';
-  if Plat = '' then Plat := 'Win32';
-
-  LogFile := IncludeTrailingPathDelimiter(GetEnvironmentVariable('TEMP'))
-             + 'BuildLogStats_build.log';
-  System.SysUtils.DeleteFile(LogFile);
-
-  OK                := False;
-  btnBuild.Enabled  := False;
-  Screen.Cursor     := crHourGlass;
-  lblStatus.Caption := '';
-  lblBuildStatus.Caption := Format('Baue %s (%s/%s) ...',
-    [ExtractFileName(Target), Cfg, Plat]);
-  try
-    try
-      pbBuild.Style := pbstMarquee;
-      OK := RunMSBuild(Target, Cfg, Plat, LogFile);
-    except
-      on E: Exception do
-      begin
-        OK := False;
-        lblStatus.Caption := 'Build-Fehler: ' + E.Message;
-      end;
-    end;
-  finally
-    pbBuild.Style    := pbstNormal;
-    pbBuild.Position := pbBuild.Max;
-    Screen.Cursor    := crDefault;
-    btnBuild.Enabled := True;
-  end;
-
-  if OK then
-    lblBuildStatus.Caption := 'Build erfolgreich - lade Log ...'
-  else
-    lblBuildStatus.Caption := 'Build fehlgeschlagen - lade Log (falls vorhanden) ...';
-
-  { Das von /flp geschriebene Log laden und auswerten - auch bei Fehlern,
-    damit Fehlermeldungen in der Statistik erscheinen.
-    Abgesichert, damit ein defektes Log nie die IDE crasht. }
-  try
-    if FileExists(LogFile) then
-    begin
-      { Build-Log auch in die "Zuletzt geoeffnet"-Liste aufnehmen. }
-      LoadFromFile(LogFile, True);
-      { Edition-Sperre erkennen: msbuild/dcc verweigert Kommandozeilen-Build.
-        Als klaren Fehler in der (roten) Statuszeile ganz links melden. }
-      if Pos('does not support command line compiling', memoLog.Lines.Text) > 0 then
-      begin
-        lblStatus.Caption      := 'Fehler: kein Kommandozeilen-Compiler';
-        lblBuildStatus.Caption := 'Build nicht ausgefuehrt';
-      end;
-    end
-    else if lblStatus.Caption = '' then
-      lblStatus.Caption := 'Keine Log-Datei erzeugt: ' + LogFile;
-  except
-    on E: Exception do
-      lblStatus.Caption := 'Log-Auswertung fehlgeschlagen: ' + E.Message;
   end;
 end;
 
@@ -495,6 +406,7 @@ begin
     if AddToRecent then
       AddRecentFile(AFileName);
     ShowStats;
+    RefreshOverview;
     BuildCodeRows;
     ApplySortAndFill;
     PopulateCodeCombo;
@@ -520,6 +432,294 @@ begin
     memoStats.Lines.EndUpdate;
   end;
   memoStats.SelStart := 0;
+end;
+
+{ --------------------------------------------------------------------------- }
+{  Uebersicht: vier Balkendiagramme (2x2), selbst gezeichnet                   }
+{ --------------------------------------------------------------------------- }
+
+const
+  OVERVIEW_TOP = 10;
+
+function ChannelLum(AValue: Byte): Double;
+var
+  C: Double;
+begin
+  C := AValue / 255;
+  if C <= 0.03928 then
+    Result := C / 12.92
+  else
+    Result := Power((C + 0.055) / 1.055, 2.4);
+end;
+
+function RelLuminance(AColor: TColor): Double;
+var
+  C: TColorRef;
+begin
+  C := ColorToRGB(AColor);
+  Result := 0.2126 * ChannelLum(GetRValue(C)) + 0.7152 * ChannelLum(GetGValue(C))
+    + 0.0722 * ChannelLum(GetBValue(C));
+end;
+
+function ContrastRatio(A, B: TColor): Double;
+var
+  LA, LB: Double;
+begin
+  LA := RelLuminance(A);
+  LB := RelLuminance(B);
+  Result := (Max(LA, LB) + 0.05) / (Min(LA, LB) + 0.05);
+end;
+
+function BlendColor(A, B: TColor; AWeightB: Double): TColor;
+{ Mischung A -> B; AWeightB = 0 ergibt A, 1 ergibt B. }
+var
+  CA, CB: TColorRef;
+begin
+  CA := ColorToRGB(A);
+  CB := ColorToRGB(B);
+  Result := TColor(RGB(
+    Round(GetRValue(CA) + (GetRValue(CB) - GetRValue(CA)) * AWeightB),
+    Round(GetGValue(CA) + (GetGValue(CB) - GetGValue(CA)) * AWeightB),
+    Round(GetBValue(CA) + (GetBValue(CB) - GetBValue(CA)) * AWeightB)));
+end;
+
+function BarColor(ARole: TBarRole; ABack, AFore: TColor): TColor;
+{ Fehler rot, Warnungen gelb, Hinweise gruen, sonst neutral blau - je eine
+  Fassung fuer helles und dunkles IDE-Design (nach der Helligkeit von
+  clWindow des aktiven Stils). Hell: Gold/Dunkelgruen statt reinem
+  Gelb/Gruen, damit die Balken auf Weiss sichtbar bleiben (Kontrast >= 3:1;
+  die Zahlen stehen in Textfarbe neben dem Balken). Reicht der Kontrast
+  zum Hintergrund nicht (eigene Stile), wird der Balken schrittweise zur
+  Textfarbe hin gemischt. Werte als BGR ($00BBGGRR). }
+const
+  { rot #C62828, gold #B8860B, gruen #2E7D32, blau #466EAA }
+  LIGHT: array[TBarRole] of TColor = ($002828C6, $000B86B8, $00327D2E, $00AA6E46);
+  { rot #FF6B6B, gelb #FFD54F, gruen #81C784, blau #78A0DC }
+  DARK:  array[TBarRole] of TColor = ($006B6BFF, $004FD5FF, $0084C781, $00DCA078);
+var
+  Step: Integer;
+begin
+  if RelLuminance(ABack) < 0.3 then
+    Result := DARK[ARole]
+  else
+    Result := LIGHT[ARole];
+  Step := 0;
+  while (ContrastRatio(Result, ABack) < 3.0) and (Step < 5) do
+  begin
+    Result := BlendColor(Result, AFore, 0.25);
+    Inc(Step);
+  end;
+end;
+
+function RoleOfCode(const ACode: string): TBarRole;
+begin
+  if ACode = '' then
+    Result := brNeutral
+  else
+    case UpCase(ACode[1]) of
+      'E', 'F': Result := brError;
+      'W':      Result := brWarning;
+      'H':      Result := brHint;
+    else
+      Result := brNeutral;
+    end;
+end;
+
+procedure DrawTextIn(ACanvas: TCanvas; const AText: string; ARect: TRect;
+  AFlags: Cardinal);
+begin
+  if (ARect.Width <= 0) or (ARect.Height <= 0) then Exit;
+  ACanvas.Brush.Style := bsClear;
+  Winapi.Windows.DrawText(ACanvas.Handle, PChar(AText), Length(AText), ARect,
+    AFlags or DT_NOPREFIX or DT_SINGLELINE);
+end;
+
+procedure DrawBarChart(ACanvas: TCanvas; ACell: TRect; const ATitle: string;
+  const AItems: TChartItems; ABack, AFore: TColor);
+{ Horizontales Balkendiagramm in ACell: Titel, je Eintrag Beschriftung
+  links (gekuerzt), Balken, Zahl am Balkenende. Skaliert mit der Zelle. }
+var
+  TextH, TitleH, RowH, BarH: Integer;
+  LabelW, ValueW, BarMaxW: Integer;
+  MaxV, I, Y, BarW, W: Integer;
+  R, Bar: TRect;
+  Dim: TColor;
+begin
+  if (ACell.Width < 40) or (ACell.Height < 30) then Exit;
+  Dim := BlendColor(AFore, ABack, 0.45);
+  TextH := ACanvas.TextHeight('Ag');
+  TitleH := TextH + 8;
+
+  ACanvas.Font.Style := [fsBold];
+  ACanvas.Font.Color := AFore;
+  R := Rect(ACell.Left, ACell.Top, ACell.Right, ACell.Top + TitleH);
+  DrawTextIn(ACanvas, ATitle, R, DT_LEFT or DT_VCENTER or DT_END_ELLIPSIS);
+  ACanvas.Font.Style := [];
+  ACanvas.Pen.Color := Dim;
+  ACanvas.MoveTo(ACell.Left, ACell.Top + TitleH - 2);
+  ACanvas.LineTo(ACell.Right, ACell.Top + TitleH - 2);
+
+  if Length(AItems) = 0 then
+  begin
+    ACanvas.Font.Color := Dim;
+    R := Rect(ACell.Left, ACell.Top + TitleH, ACell.Right, ACell.Bottom);
+    DrawTextIn(ACanvas, 'keine Eintr'#$00E4'ge', R, DT_CENTER or DT_VCENTER);
+    Exit;
+  end;
+
+  RowH := Min((ACell.Height - TitleH - 4) div Length(AItems), Round(TextH * 1.9));
+  if RowH < Max(6, TextH div 2) then Exit;   { zu klein - lieber nichts }
+  BarH := Max(3, Round(RowH * 0.68));
+
+  MaxV := 1;
+  LabelW := 0;
+  for I := 0 to High(AItems) do
+  begin
+    MaxV := Max(MaxV, AItems[I].Value);
+    LabelW := Max(LabelW, ACanvas.TextWidth(AItems[I].Text));
+  end;
+  LabelW := Min(LabelW + 10, Round(ACell.Width * 0.42));
+  ValueW := ACanvas.TextWidth(IntToStr(MaxV)) + 10;
+  BarMaxW := ACell.Width - LabelW - ValueW;
+
+  Y := ACell.Top + TitleH + 2;
+  for I := 0 to High(AItems) do
+  begin
+    ACanvas.Font.Color := AFore;
+    R := Rect(ACell.Left, Y, ACell.Left + LabelW - 6, Y + RowH);
+    DrawTextIn(ACanvas, AItems[I].Text, R, DT_LEFT or DT_VCENTER or DT_END_ELLIPSIS);
+
+    BarW := 0;
+    if BarMaxW > 0 then
+    begin
+      BarW := MulDiv(BarMaxW, AItems[I].Value, MaxV);
+      if (AItems[I].Value > 0) and (BarW < 2) then
+        BarW := 2;
+      Bar := Rect(ACell.Left + LabelW, Y + (RowH - BarH) div 2,
+        ACell.Left + LabelW + BarW, Y + (RowH - BarH) div 2 + BarH);
+      if BarW > 0 then
+      begin
+        ACanvas.Brush.Style := bsSolid;
+        ACanvas.Brush.Color := AItems[I].Color;
+        ACanvas.FillRect(Bar);
+      end;
+    end;
+
+    W := ACell.Left + LabelW + BarW + 4;
+    R := Rect(W, Y, Min(ACell.Right, W + ValueW), Y + RowH);
+    ACanvas.Font.Color := AFore;
+    DrawTextIn(ACanvas, IntToStr(AItems[I].Value), R, DT_LEFT or DT_VCENTER);
+    Inc(Y, RowH);
+  end;
+end;
+
+function PairsToItems(const APairs: TArray<TCountPair>; AByCode: Boolean;
+  ARole: TBarRole; ABack, AFore: TColor): TChartItems;
+var
+  I: Integer;
+begin
+  SetLength(Result, Length(APairs));
+  for I := 0 to High(APairs) do
+  begin
+    Result[I].Text  := APairs[I].Key;
+    Result[I].Value := APairs[I].Value;
+    if AByCode then
+      Result[I].Color := BarColor(RoleOfCode(APairs[I].Key), ABack, AFore)
+    else
+      Result[I].Color := BarColor(ARole, ABack, AFore);
+  end;
+end;
+
+procedure TBuildLogFrame.RefreshOverview;
+{ Nach jedem Neuaufbau der Statistik (Build, Log oeffnen, Leeren). }
+begin
+  FOvHasData := True;
+  FOvTotals[mkFehler]  := FStats.TotalErrors;
+  FOvTotals[mkWarnung] := FStats.TotalWarnings;
+  FOvTotals[mkHinweis] := FStats.TotalHints;
+  FOvCodes   := FStats.TopCounts(ckCode, OVERVIEW_TOP);
+  FOvFiles   := FStats.TopCounts(ckFile, OVERVIEW_TOP);
+  FOvSymbols := FStats.TopCounts(ckDeprecated, OVERVIEW_TOP);
+  pbOverview.Invalidate;
+end;
+
+procedure TBuildLogFrame.PaintOverview(ACanvas: TCanvas; const ARect: TRect);
+const
+  GAP = 8;
+var
+  Back, Fore: TColor;
+  Style:      TCustomStyleServices;
+  Theming:    IOTAIDEThemingServices;
+  Kinds:      TChartItems;
+  MidX, MidY: Integer;
+  R:          TRect;
+begin
+  { Farben des IDE-Designs (hell/dunkel): die IDE haelt ihren Stil in
+    IOTAIDEThemingServices - StyleServices der VCL liefert im Plugin den
+    Standardstil (gemessen: weiss bei dunklem IDE-Design). }
+  Style := nil;
+  if Supports(BorlandIDEServices, IOTAIDEThemingServices, Theming)
+     and Theming.IDEThemingEnabled then
+    Style := Theming.StyleServices;
+  if not Assigned(Style) then
+    Style := StyleServices;
+  Back := Style.GetSystemColor(clWindow);
+  Fore := Style.GetSystemColor(clWindowText);
+  ACanvas.Font.Assign(Font);
+  ACanvas.Font.Color := Fore;
+  ACanvas.Brush.Style := bsSolid;
+  ACanvas.Brush.Color := Back;
+  ACanvas.FillRect(ARect);
+
+  if not FOvHasData then
+  begin
+    ACanvas.Font.Color := BlendColor(Fore, Back, 0.35);
+    DrawTextIn(ACanvas, 'Noch keine Daten - nach einem Build erscheint die ' +
+      #$00DC'bersicht hier (oder "Aus IDE-Meldungen" / "Log '#$00F6'ffnen").', ARect,
+      DT_CENTER or DT_VCENTER or DT_END_ELLIPSIS);
+    Exit;
+  end;
+
+  SetLength(Kinds, 3);
+  Kinds[0].Text := 'Fehler';
+  Kinds[0].Value := FOvTotals[mkFehler];
+  Kinds[0].Color := BarColor(brError, Back, Fore);
+  Kinds[1].Text := 'Warnungen';
+  Kinds[1].Value := FOvTotals[mkWarnung];
+  Kinds[1].Color := BarColor(brWarning, Back, Fore);
+  Kinds[2].Text := 'Hinweise';
+  Kinds[2].Value := FOvTotals[mkHinweis];
+  Kinds[2].Color := BarColor(brHint, Back, Fore);
+
+  MidX := (ARect.Left + ARect.Right) div 2;
+  MidY := (ARect.Top + ARect.Bottom) div 2;
+
+  R := Rect(ARect.Left + GAP, ARect.Top + GAP, MidX - GAP, MidY - GAP);
+  DrawBarChart(ACanvas, R, 'Meldungen nach Art', Kinds, Back, Fore);
+
+  R := Rect(MidX + GAP, ARect.Top + GAP, ARect.Right - GAP, MidY - GAP);
+  DrawBarChart(ACanvas, R, Format('Top %d Meldungscodes', [OVERVIEW_TOP]),
+    PairsToItems(FOvCodes, True, brNeutral, Back, Fore), Back, Fore);
+
+  R := Rect(ARect.Left + GAP, MidY + GAP, MidX - GAP, ARect.Bottom - GAP);
+  DrawBarChart(ACanvas, R, Format('Top %d Dateien (Meldungen)', [OVERVIEW_TOP]),
+    PairsToItems(FOvFiles, False, brNeutral, Back, Fore), Back, Fore);
+
+  R := Rect(MidX + GAP, MidY + GAP, ARect.Right - GAP, ARect.Bottom - GAP);
+  DrawBarChart(ACanvas, R, Format('Top %d veraltete Symbole (W1000/W1006)', [OVERVIEW_TOP]),
+    PairsToItems(FOvSymbols, False, brWarning, Back, Fore), Back, Fore);
+end;
+
+procedure TBuildLogFrame.pbOverviewPaint(Sender: TObject);
+begin
+  { Paint-Handler: nie eine Ausnahme in die IDE durchlassen. Hier nur
+    protokollieren - eine Statuszeile zu setzen loeste neues Zeichnen aus. }
+  try
+    PaintOverview(pbOverview.Canvas, pbOverview.ClientRect);
+  except
+    on E: Exception do
+      CaptureLog('overview paint ' + E.ClassName + ': ' + E.Message);
+  end;
 end;
 
 { --------------------------------------------------------------------------- }
@@ -602,14 +802,19 @@ end;
 
 procedure TBuildLogFrame.lvCodesColumnClick(Sender: TObject; Column: TListColumn);
 begin
-  if FSortCol = Column.Index then
-    FSortAsc := not FSortAsc
-  else
-  begin
-    FSortCol := Column.Index;
-    FSortAsc := Column.Index <> 2;  { Anzahl: Standard absteigend }
+  try
+    if FSortCol = Column.Index then
+      FSortAsc := not FSortAsc
+    else
+    begin
+      FSortCol := Column.Index;
+      FSortAsc := Column.Index <> 2;  { Anzahl: Standard absteigend }
+    end;
+    ApplySortAndFill;
+  except
+    on E: Exception do
+      ShowError('lvCodesColumnClick', E);
   end;
-  ApplySortAndFill;
 end;
 
 { --------------------------------------------------------------------------- }
@@ -723,30 +928,45 @@ end;
 
 procedure TBuildLogFrame.lvCodeResultColumnClick(Sender: TObject; Column: TListColumn);
 begin
-  if FCodeSortCol = Column.Index then
-    FCodeSortAsc := not FCodeSortAsc
-  else
-  begin
-    FCodeSortCol := Column.Index;
-    FCodeSortAsc := Column.Index <> 2;
+  try
+    if FCodeSortCol = Column.Index then
+      FCodeSortAsc := not FCodeSortAsc
+    else
+    begin
+      FCodeSortCol := Column.Index;
+      FCodeSortAsc := Column.Index <> 2;
+    end;
+    ApplyCodeSort;
+  except
+    on E: Exception do
+      ShowError('lvCodeResultColumnClick', E);
   end;
-  ApplyCodeSort;
 end;
 
 procedure TBuildLogFrame.btnFilterClick(Sender: TObject);
 var
   Code: string;
 begin
-  Code := Trim(cmbCode.Text);
-  if Code = '' then Exit;
-  FilterByCode(Code);
-  pgcMain.ActivePage := tsCode;
+  try
+    Code := Trim(cmbCode.Text);
+    if Code = '' then Exit;
+    FilterByCode(Code);
+    pgcMain.ActivePage := tsCode;
+  except
+    on E: Exception do
+      ShowError('btnFilterClick', E);
+  end;
 end;
 
 procedure TBuildLogFrame.cmbCodeChange(Sender: TObject);
 begin
-  if cmbCode.ItemIndex >= 0 then
-    FilterByCode(cmbCode.Items[cmbCode.ItemIndex]);
+  try
+    if cmbCode.ItemIndex >= 0 then
+      FilterByCode(cmbCode.Items[cmbCode.ItemIndex]);
+  except
+    on E: Exception do
+      ShowError('cmbCodeChange', E);
+  end;
 end;
 
 { --------------------------------------------------------------------------- }
@@ -820,10 +1040,15 @@ end;
 procedure TBuildLogFrame.lvCodeResultSelectItem(Sender: TObject;
   Item: TListItem; Selected: Boolean);
 begin
-  if Selected and Assigned(Item) and (Item.Index < Length(FCodeMsgs)) then
-    memoRawLine.Text := FCodeMsgs[Item.Index].RawLine
-  else if not Selected then
-    memoRawLine.Clear;
+  try
+    if Selected and Assigned(Item) and (Item.Index < Length(FCodeMsgs)) then
+      memoRawLine.Text := FCodeMsgs[Item.Index].RawLine
+    else if not Selected then
+      memoRawLine.Clear;
+  except
+    on E: Exception do
+      ShowError('lvCodeResultSelectItem', E);
+  end;
 end;
 
 procedure TBuildLogFrame.lvCodeResultDblClick(Sender: TObject);
@@ -833,21 +1058,27 @@ var
   Line:     Integer;
   FullPath: string;
 begin
-  Item := lvCodeResult.Selected;
-  if Item = nil then Exit;
+  try
+    Item := lvCodeResult.Selected;
+    if Item = nil then Exit;
 
-  FileName := Item.SubItems[0];                  { Spalte "Dateiname" }
-  Line     := StrToIntDef(Item.SubItems[1], 1);  { Spalte "Zeile"     }
+    FileName := Item.SubItems[0];                  { Spalte "Dateiname" }
+    Line     := StrToIntDef(Item.SubItems[1], 1);  { Spalte "Zeile"     }
+    if Line < 1 then Line := 1;                    { Meldung ohne Position }
 
-  FullPath := FindFileInProjectGroup(FileName);
-  if FullPath = '' then
-  begin
-    lblStatus.Caption := Format('"%s" wurde in der Projektgruppe nicht gefunden.', [FileName]);
-    Exit;
+    FullPath := FindFileInProjectGroup(FileName);
+    if FullPath = '' then
+    begin
+      lblStatus.Caption := Format('"%s" wurde in der Projektgruppe nicht gefunden.', [FileName]);
+      Exit;
+    end;
+
+    lblStatus.Caption := '';
+    OpenAndNavigate(FullPath, Line);
+  except
+    on E: Exception do
+      ShowError('lvCodeResultDblClick', E);
   end;
-
-  lblStatus.Caption := '';
-  OpenAndNavigate(FullPath, Line);
 end;
 
 procedure TBuildLogFrame.Clear;
@@ -868,6 +1099,9 @@ begin
   lblInfo.Caption    := '';
   lblStatus.Caption  := '';
   memoRawLine.Clear;
+  RefreshOverview;
+  FOvHasData := False;   { leerer Zustand: Hinweistext statt Nullbalken }
+  pbOverview.Invalidate;
 end;
 
 end.

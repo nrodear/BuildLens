@@ -48,7 +48,6 @@ var
 procedure ShowBuildLogWindow;
 procedure RegisterBuildLogWindow;
 procedure UnregisterBuildLogWindow;
-procedure OnCaptureLoaded;
 
 implementation
 
@@ -66,28 +65,22 @@ begin
   end;
   NTASvc270.RegisterDockableForm(GDockHelper);
 
-  if GBuildCapture = nil then
-  begin
-    GBuildCapture := TBuildCapture.Create;
-    GBuildCapture.RegisterNotifiers;
-  end;
+  { Build-Log nach jedem IDE-Build lesen (Notifier + Hilfsfenster) }
+  RegisterBuildCapture;
 end;
 
 procedure UnregisterBuildLogWindow;
 var
   NTASvc270: INTAServices270;
 begin
+  { Notifier ab, Hilfsfenster weg, Leser frei - auch ohne Dock-Helfer }
+  UnregisterBuildCapture;
+
   if GDockHelper = nil then Exit;
   if Supports(BorlandIDEServices, INTAServices270, NTASvc270) then
     NTASvc270.UnregisterDockableForm(GDockHelper);
   GDockHelper    := nil;
   GDockHelperObj := nil;
-
-  if GBuildCapture <> nil then
-  begin
-    GBuildCapture.UnregisterNotifiers;
-    GBuildCapture := nil;
-  end;
 end;
 
 procedure ShowBuildLogWindow;
@@ -113,14 +106,6 @@ end;
 {  TBuildLogDockHelper                                                         }
 { --------------------------------------------------------------------------- }
 
-procedure OnCaptureLoaded;
-begin
-  if (GDockHelperObj = nil) or (GDockHelperObj.Frame = nil) then Exit;
-  GDockHelperObj.Frame.LoadFromCapture;
-end;
-
-{ --------------------------------------------------------------------------- }
-
 function TBuildLogDockHelper.GetCaption: string;
 begin
   Result := 'Build Log Stats';
@@ -134,6 +119,14 @@ end;
 procedure TBuildLogDockHelper.FrameCreated(AFrame: TCustomFrame);
 begin
   FFrame := AFrame as TBuildLogFrame;
+  { Der Frame folgt der Fenstergroesse (sonst bleibt er 800 px breit und
+    wird rechts abgeschnitten - die Uebersicht skaliert mit ihm). }
+  try
+    AFrame.Align := alClient;
+  except
+    on E: Exception do
+      CaptureLog('frame align ' + E.Message);
+  end;
 end;
 
 function TBuildLogDockHelper.GetIdentifier: string;

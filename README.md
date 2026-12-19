@@ -2,8 +2,8 @@
 
 **Version 0.0.1**
 
-Ein **Delphi-IDE-Plugin** (RAD Studio 12 / Delphi 12) das nach jedem Build
-automatisch das Compiler-Log einsammelt und in einem **dockbaren Werkzeugfenster**
+Ein **Delphi-IDE-Plugin** (RAD Studio 12 / Delphi 12) das nach jedem Build in
+der IDE automatisch das Build-Log aus dem Meldungsfenster liest und in einem **dockbaren Werkzeugfenster**
 als übersichtliche Statistik aufbereitet: Fehler, Warnungen, Hinweise, häufigste
 Meldungs-Codes, veraltete Symbole und die Dateien mit den meisten Meldungen.
 
@@ -18,16 +18,46 @@ und auf das Ergebnis warten kann.
 Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
 über die **ToolsAPI** in die IDE ein:
 
-1. **Menüeintrag** – fügt unter *Ansicht / View* den Punkt **„Build Log"** ein,
+1. **Menüeintrag** – fügt unter *Ansicht / View* den Punkt **„Build Log Stats"** ein,
    der das dockbare Toolfenster öffnet.
-2. **Build-Mitschnitt** – hängt sich an den Kompiliervorgang:
-   - `IOTAToolsFilterNotifier` (roher Compiler-Stdout; seit MSBuild meist inaktiv)
-   - `IOTACompileNotifier` – merkt sich die Projektverzeichnisse und lädt nach dem
-     Build die jüngste `*.log`/`*.all`-Datei.
-3. **Auswertung** – parst die `dcc32/dcc64`-Ausgabe (deutschsprachige Formate) und
-   erzeugt den Statistik-Report.
-4. **Anzeige** – stellt Log und Statistik im Toolfenster dar, inkl.
-   Behebungsvorschlägen zu einzelnen Meldungs-Codes.
+2. **Build-Log lesen** (wie reDelphix) – die ToolsAPI kann Meldungen nur
+   schreiben, nicht lesen; deshalb:
+   - `IOTACompileNotifier` – nach `ProjectGroupCompileFinished` (bzw.
+     `ProjectCompileFinished` ohne Gruppe) wird nur eine Nachricht an ein eigenes
+     Hilfsfenster gepostet; gelesen wird, sobald die IDE wieder in ihrer
+     Nachrichtenschleife ist. *Clean* und Hintergrund-Compile werden nicht gelesen.
+   - **1. Wahl – ohne Zwischenablage (RTTI):** der Baum des Reiters
+     **Erzeugen/Build** (`MessageTreeViewN`, ein `TVirtualDrawTree`) wird über
+     RTTI gelesen – `GetFirst`/`GetNext` und die öffentliche IDE-Funktion
+     `ZombieGetText(Node, Column)` liefern dieselben Zeilen wie *Kopieren*.
+     Kein Umschalten, kein Fokuswechsel, keine Ablage – darum auch während F9.
+   - **2. Wahl – Zwischenablage** (nur wenn die RTTI fehlt, z. B. nach einem
+     IDE-Update): Reiter nach vorn, im Lokalmenü *Alles markieren* + *Kopieren*
+     (Komponentennamen `EditSelectAll`/`EditCopyItem`, sprachunabhängig);
+     angenommen wird nur Text, den die IDE dabei wirklich geschrieben hat.
+     Danach werden Zwischenablage (alle Formate, mit Markern gegen den
+     Win+V-Verlauf), aktiver Reiter, Markierung, Andock-Seite und Fokus
+     wiederhergestellt. Nach einem Build läuft das nur, wenn die IDE im
+     Vordergrund ist und nichts debuggt (sonst später) und die Ablage keinem
+     anderen Programm mit eigenen Formaten/großen Daten gehört; der Knopf
+     *Aus IDE-Meldungen* darf die Ablage immer benutzen.
+   - Fehlt etwas (z. B. nach einem IDE-Update umbenannt), meldet das Plugin es
+     **sichtbar**: Statuszeile im Toolfenster, `OutputDebugString` (Präfix
+     `BuildLogStats`) und einmal je IDE-Sitzung eine Zeile in der Gruppe
+     *Build Log Stats* des Meldungsfensters.
+   - **Rückfall**: scheitert das Lesen, wird die jüngste
+     `*.log`/`*.all`-Datei aus den Verzeichnissen der Projektgruppe geladen –
+     nur eine, die nach dem Start des letzten Builds geschrieben wurde. Wurde
+     der Reiter gelesen, enthält aber keine Compiler-Ausgabe, gibt es ein
+     leeres Ergebnis statt eines alten Logs.
+   - Diagnose: liegt `%TEMP%\DelphiBuildBridge\debug.on`, protokolliert das
+     Plugin nach `debug.log` daneben (`debug.nortti` erzwingt zum Testen die
+     2. Wahl).
+3. **Auswertung** – parst die `dcc32/dcc64`-Ausgabe (deutsche und englische IDE,
+   msbuild-Logs) und erzeugt den Statistik-Report.
+4. **Anzeige** – ist das Toolfenster offen, zeigt es nach jedem Build
+   automatisch Log und Statistik, inkl. Behebungsvorschlägen zu einzelnen
+   Meldungs-Codes.
 
 ---
 
@@ -36,9 +66,9 @@ Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
 | Unit | Aufgabe |
 |---|---|
 | `BuildLogStats.dpk` | Package-Definition (Ausgabe: `BuildLogStats.bpl`) |
-| `BuildLogReg.pas` | Registrierung: Menüeintrag *Ansicht › Build Log* |
+| `BuildLogReg.pas` | Registrierung: Menüeintrag *Ansicht › Build Log Stats* |
 | `BuildLogIDEWin.pas` | `INTACustomDockableForm` – dockbares IDE-Toolfenster |
-| `BuildLogCapture.pas` | Build-Mitschnitt (ToolsAPI-Notifier) + VS-Code-Bridge |
+| `BuildLogCapture.pas` | Build-Log aus dem Meldungsfenster lesen (Notifier, Hilfsfenster, RTTI, Zwischenablage als Rückfall) + VS-Code-Bridge |
 | `BuildLogParser.pas` | Parser der Compiler-Ausgabe + Statistik-Report |
 | `BuildLogHints.pas` | Behebungsvorschläge zu Compiler-Codes (W…/H…/E…) |
 | `BuildLogFrame.pas/.dfm` | UI (Toolbar, Tabs, Listen) |
@@ -58,7 +88,7 @@ Das Plugin ist ein Design-Time-Package (`requires designide`) und klinkt sich
 1. `BuildLogStats.dproj` in der RAD-Studio-IDE öffnen.
 2. Im Projekt-Manager **Rechtsklick** auf `BuildLogStats.bpl` → **Installieren**.
 3. Die IDE lädt das Package und fügt unter **Ansicht** den Eintrag
-   **Build Log** hinzu.
+   **Build Log Stats** hinzu.
 
 Deinstallieren: **Tools › Optionen › IDE › Packages**, `Build Log IDE Fenster Plugin`
 auswählen und entfernen.
@@ -67,21 +97,26 @@ auswählen und entfernen.
 
 ## Bedienung
 
-Fenster öffnen über **Ansicht › Build Log** (dockbar, frei platzierbar).
+Fenster öffnen über **Ansicht › Build Log Stats** (dockbar, frei platzierbar).
 
 **Toolbar**
 
-| Button | Funktion |
+| Button (von links) | Funktion |
 |---|---|
+| Aus IDE-Meldungen | den Reiter *Erzeugen/Build* des Meldungsfensters jetzt lesen (Rückfall: jüngste Log-Datei) |
 | Log öffnen… | Log-Datei manuell auswählen |
 | Zuletzt geöffnet ▼ | Popup mit den zuletzt geöffneten Dateien |
 | Leeren | Ansicht zurücksetzen |
-| Aus IDE-Meldungen | das zuletzt mitgeschnittene Build-Log laden |
+
+Gebaut wird wie gewohnt in der IDE (Projekt › Erzeugen/Compilieren, Umschalt+F9 …);
+das Fenster aktualisiert sich danach selbst. Die Statuszeile (rot, links) nennt,
+warum ggf. nur der Rückfall griff; rechts stehen die Zählungen.
 
 **Tabs**
 
 | Tab | Inhalt |
 |---|---|
+| Übersicht | vier Balkendiagramme (2×2, skalieren mit dem Fenster): Meldungen nach Art (Fehler rot, Warnungen gelb, Hinweise grün), Top 10 Meldungscodes, Top 10 Dateien, Top 10 veraltete Symbole (W1000/W1006); Farben je für helles und dunkles IDE-Design |
 | Statistik | Aufbereiteter Report (Projekt, Konfiguration, Bauzeit, Zählungen, Top-Listen) |
 | Fehlercodes | Liste aller Codes mit Typ, Anzahl und Beschreibung |
 | Code | Filter nach einem Code; zeigt Behebungsvorschlag, Rohzeile und Trefferliste |
@@ -98,11 +133,20 @@ Die zuletzt geöffneten Dateien werden in
 [dcc64 Warnung] datei.pas(42): W1000 Symbol '...' ist veraltet
 [dcc64 Hinweis] datei.pas(42): H2443 Inline-Funktion ...
 [dcc64 Fehler]  datei.pas(42): E2003 Undeklarierter Bezeichner
-Erzeugen von rhd.dproj (Debug, Win64)
-Vergangene Zeit 00:00:17.43
-605 Warnung(en)
-0 Fehler
+[dcc32 Schwerwiegender Fehler] F1026 Datei nicht gefunden: '...'
+[dcc32 Warning] datei.pas(42): W1035 Return value of function ...   (englische IDE)
+D:\p\datei.pas(42,3): warning W1000: Text [D:\p\x.dproj]            (msbuild)
+Erzeugen von rhd.dproj (Debug, Win64)    / Building ... / Compilieren von ... / Compiling ...
+Verstrichene Zeit: 00:00:00.7            / Elapsed time: ...
+Vergangene Zeit 00:00:17.43              (msbuild)
+Fehlgeschlagen / Failed
+605 Warnung(en) / 605 Warning(s)
+0 Fehler / 0 Error(s)
 ```
+
+Die Art (Fehler/Warnung/Hinweis) kommt aus dem Buchstaben der Nummer (E/F, W, H),
+nicht aus dem Wort davor. Eine Projektgruppe liefert mehrere Projekte; deren
+Zeiten werden addiert.
 
 ---
 
@@ -112,7 +156,7 @@ Nach jedem Build schreibt das Plugin in `%TEMP%\DelphiBuildBridge`:
 
 | Datei | Inhalt |
 |---|---|
-| `build.log` | das gesammelte Compiler-/Messages-Log |
+| `build.log` | der gelesene Text des Build-Reiters (bzw. die Rückfall-Datei; bei Clean/Hintergrund-Compile leer) |
 | `build.status` | `SUCCEEDED` / `FAILED` / `BACKGROUND` + Zeitstempel |
 
 `build.status` wird **zuletzt** geschrieben — sein Erscheinen signalisiert dem
@@ -125,7 +169,9 @@ Build niemals.
 
 Je nach Delphi-Edition (Starter/Community) sind die Kommandozeilen-Compiler
 `dcc32`/`msbuild` lizenzgesperrt. Das Package lässt sich dann **nur über die
-laufende IDE** bauen und installieren (Rechtsklick › Installieren).
+laufende IDE** bauen und installieren (Rechtsklick › Installieren). Aus demselben
+Grund startet das Plugin selbst keinen Build (der frühere MSBuild-Knopf ist
+entfallen) – es liest nur, was die IDE beim Bauen ins Meldungsfenster schreibt.
 
 ---
 

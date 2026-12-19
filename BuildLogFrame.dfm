@@ -8,7 +8,7 @@ object BuildLogFrame: TBuildLogFrame
     Left = 0
     Top = 0
     Width = 800
-    Height = 60
+    Height = 33
     Align = alTop
     BevelOuter = bvNone
     TabOrder = 0
@@ -24,93 +24,62 @@ object BuildLogFrame: TBuildLogFrame
       Font.Style = [fsBold]
       ParentFont = False
     end
-    object btnOpen: TButton
-      Left = 8
-      Top = 5
-      Width = 110
-      Height = 23
-      Caption = 'Log '#246'ffnen...'
-      TabOrder = 0
-      OnClick = btnOpenClick
-    end
-    object btnRecent: TButton
-      Left = 126
-      Top = 5
-      Width = 140
-      Height = 23
-      Caption = 'Zuletzt ge'#246'ffnet '#9660
-      TabOrder = 1
-      OnClick = btnRecentClick
-    end
-    object btnClear: TButton
-      Left = 274
-      Top = 5
-      Width = 80
-      Height = 23
-      Caption = 'Leeren'
-      TabOrder = 2
-      OnClick = btnClearClick
-    end
     object btnFromIDE: TButton
-      Left = 362
+      Left = 8
       Top = 5
       Width = 140
       Height = 23
       Caption = 'Aus IDE-Meldungen'
-      TabOrder = 3
+      TabOrder = 0
       OnClick = btnFromIDEClick
     end
-    object lblBuildScope: TLabel
-      Left = 8
-      Top = 37
-      Width = 24
-      Height = 15
-      Caption = 'Ziel:'
-    end
-    object lblBuildStatus: TLabel
-      Left = 514
-      Top = 37
-      Width = 3
-      Height = 15
-    end
-    object cmbScope: TComboBox
-      Left = 44
-      Top = 33
-      Width = 100
+    object btnOpen: TButton
+      Left = 156
+      Top = 5
+      Width = 110
       Height = 23
-      Style = csDropDownList
-      TabOrder = 4
-      Items.Strings = (
-        'Projekt'
-        'Gruppe')
-      ItemIndex = 0
+      Caption = 'Log '#246'ffnen...'
+      TabOrder = 1
+      OnClick = btnOpenClick
     end
-    object btnBuild: TButton
-      Left = 150
-      Top = 33
-      Width = 90
+    object btnRecent: TButton
+      Left = 274
+      Top = 5
+      Width = 140
       Height = 23
-      Caption = 'Bauen'
-      TabOrder = 5
-      OnClick = btnBuildClick
+      Caption = 'Zuletzt ge'#246'ffnet '#9660
+      TabOrder = 2
+      OnClick = btnRecentClick
     end
-    object pbBuild: TProgressBar
-      Left = 248
-      Top = 35
-      Width = 258
-      Height = 18
-      TabOrder = 6
+    object btnClear: TButton
+      Left = 422
+      Top = 5
+      Width = 80
+      Height = 23
+      Caption = 'Leeren'
+      TabOrder = 3
+      OnClick = btnClearClick
     end
   end
   object pgcMain: TPageControl
     Left = 0
-    Top = 60
+    Top = 33
     Width = 800
-    Height = 438
-    ActivePage = tsFehlercodes
+    Height = 465
+    ActivePage = tsUebersicht
     Align = alClient
     TabOrder = 1
-    ExplicitTop = 60
+    object tsUebersicht: TTabSheet
+      Caption = #220'bersicht'
+      object pbOverview: TPaintBox
+        Left = 0
+        Top = 0
+        Width = 792
+        Height = 435
+        Align = alClient
+        OnPaint = pbOverviewPaint
+      end
+    end
     object tsCode: TTabSheet
       Caption = 'Code'
       object pnlCodeFilter: TPanel
@@ -194,13 +163,14 @@ object BuildLogFrame: TBuildLogFrame
       end
       object pnlRawLine: TPanel
         Left = 0
-        Top = 395
+        Top = 368
         Width = 792
         Height = 40
         Align = alBottom
         BevelOuter = bvNone
         Color = clInfoBk
         TabOrder = 2
+        ExplicitTop = 395
         object memoRawLine: TMemo
           Left = 0
           Top = 0
@@ -223,7 +193,7 @@ object BuildLogFrame: TBuildLogFrame
         Left = 0
         Top = 143
         Width = 792
-        Height = 252
+        Height = 225
         Align = alClient
         Columns = <
           item
@@ -250,6 +220,7 @@ object BuildLogFrame: TBuildLogFrame
         OnColumnClick = lvCodeResultColumnClick
         OnDblClick = lvCodeResultDblClick
         OnSelectItem = lvCodeResultSelectItem
+        ExplicitHeight = 252
       end
     end
     object tsStatistik: TTabSheet
@@ -280,7 +251,7 @@ object BuildLogFrame: TBuildLogFrame
         Left = 0
         Top = 0
         Width = 792
-        Height = 435
+        Height = 408
         Align = alClient
         Columns = <
           item
@@ -338,6 +309,9 @@ object BuildLogFrame: TBuildLogFrame
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 2
+    DesignSize = (
+      800
+      22)
     object lblStatus: TLabel
       Left = 4
       Top = 4
