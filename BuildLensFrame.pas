@@ -409,7 +409,13 @@ begin
   try
     memoLog.Lines.BeginUpdate;
     try
-      memoLog.Lines.LoadFromFile(AFileName);
+      { Wie der Parser (TBuildStats.ParseFile): UTF-8 bevorzugen, bei
+        Dekodierfehlern das automatisch erkannte Encoding (BOM/ANSI). }
+      try
+        memoLog.Lines.LoadFromFile(AFileName, TEncoding.UTF8);
+      except
+        memoLog.Lines.LoadFromFile(AFileName);
+      end;
     finally
       memoLog.Lines.EndUpdate;
     end;
@@ -423,7 +429,9 @@ begin
     ApplySortAndFill;
     PopulateCodeCombo;
     if cmbCode.Items.Count > 0 then
-      FilterByCode(cmbCode.Items[0]);
+      FilterByCode(cmbCode.Items[0])
+    else
+      FilterByCode('');   { sonst blieben die Treffer des vorigen Logs stehen }
 
     lblInfo.Caption := Format('%s', [ExtractFileName(AFileName)]);
     lblErrorSummary.Caption := Format('%d Fehler  |  %d Warnungen  |  %d Hinweise',

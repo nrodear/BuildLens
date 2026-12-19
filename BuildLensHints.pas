@@ -114,7 +114,7 @@ begin
     'Variable wird deklariert aber nie verwendet.' + sLineBreak +
     'Loesungen:' + sLineBreak +
     '  1. Variable entfernen.' + sLineBreak +
-    '  2. Mit {$WARN SYMBOL_DEPRECATED OFF} unterdruecken (nicht empfohlen).' + sLineBreak +
+    '  2. Mit {$HINTS OFF} ... {$HINTS ON} um die Stelle unterdruecken (nicht empfohlen).' + sLineBreak +
     '  3. Pruefen ob die Variable versehentlich nicht gesetzt wird.');
 
   GHints.Add('H2219',
