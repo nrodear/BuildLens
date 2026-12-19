@@ -1,6 +1,6 @@
 # BuildLens
 
-**Version 0.0.1**
+**Version 0.1.0**
 
 A **Delphi IDE plugin** (RAD Studio 12 / Delphi 12) that, after every build in
 the IDE, automatically reads the build log from the message window and presents
@@ -87,6 +87,36 @@ IDE via the **ToolsAPI**:
 
 ## Installation
 
+### Setup (recommended)
+
+1. Close all running Delphi IDEs (`bds.exe`).
+2. Download `BuildLensSetup-0.1.0.exe` from the
+   [GitHub releases](https://github.com/nrodear/BuildLens/releases) and run it.
+   The setup installs for the current user only and needs no administrator
+   rights. Wizard languages: English and German.
+3. Start Delphi 12. The item **BuildLens** appears under **View**.
+
+What the setup does:
+
+- copies `BuildLens.bpl` to `%LOCALAPPDATA%\Programs\BuildLens\bpl`
+  (plus `README.md` and `LICENSE`),
+- registers the package under
+  `HKCU\Software\Embarcadero\BDS\23.0\Known Packages`,
+- removes a `Disabled Packages` entry for it, if present,
+- removes any other registration of `BuildLens.bpl` (for example one created
+  by *Install* from source in the IDE) and of the old `BuildLogStats.bpl` -
+  two registrations of the same package would break the IDE start.
+
+Uninstall: **Settings › Apps › Installed apps › BuildLens** (or run
+`unins000.exe` in the installation folder). This removes only the
+registration made by the setup.
+
+A portable archive `BuildLens-0.1.0-Win32.zip` (BPL, README, LICENSE) is also
+attached to each release; register the BPL manually via
+**Component › Install Packages… › Add…**.
+
+### Install from source
+
 1. Open `BuildLens.dproj` in the RAD Studio IDE.
 2. In the Project Manager, **right-click** `BuildLens.bpl` → **Install**.
 3. The IDE loads the package and adds the item **BuildLens** under **View**.
@@ -94,10 +124,14 @@ IDE via the **ToolsAPI**:
 Uninstall: **Tools › Options › IDE › Packages**, select `BuildLens IDE plugin`
 and remove it.
 
+Do not combine both ways: uninstall the source build before running the setup,
+or let the setup replace its registration.
+
 **Migrating from the old name:** up to version 0.0.1 the plugin was called
 *BuildLogStats*. Before installing `BuildLens.bpl`, uninstall the old package
-`BuildLogStats.bpl` (otherwise both readers run in parallel). The *Recent* list
-is taken over from `%APPDATA%\BuildLogStats\recent.ini` on the first start.
+`BuildLogStats.bpl` (otherwise both readers run in parallel; the setup does
+this automatically). The *Recent* list is taken over from
+`%APPDATA%\BuildLogStats\recent.ini` on the first start.
 
 ---
 
@@ -309,6 +343,17 @@ BuildLens/
 ├─ BuildLens.dproj      Project file
 ├─ BuildLens.res        Version resource
 ├─ BuildLens*.pas / .dfm     Sources
+├─ installer/
+│  ├─ BuildLensSetup.iss     Inno Setup script
+│  └─ README_Installer.md    How to build the setup
 ├─ .gitignore / .gitattributes
+├─ LICENSE              MIT License
 └─ README.md
 ```
+
+---
+
+## License
+
+BuildLens is released under the [MIT License](LICENSE).
+Copyright (c) 2026 Nicolas Gerlach.

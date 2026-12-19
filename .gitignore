@@ -50,3 +50,6 @@ modules/
 
 # Analysis tools
 .scannerwork/
+
+# Installer output
+installer/Output/
