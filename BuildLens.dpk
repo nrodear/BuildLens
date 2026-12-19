@@ -1,5 +1,13 @@
 package BuildLens;
 
+// Win64 needs Delphi 13 or later: Delphi 12 ships designide only for Win32
+// and has no 64-bit IDE that could load the package. Without this guard the
+// compiler reports "E2202 Required package 'designide' not found", which
+// does not say that the platform is the problem. Checked against VER360
+// (Delphi 12) only, so later versions are not rejected.
+{$IF Defined(WIN64) and Defined(VER360)}
+  {$MESSAGE FATAL 'Win64 needs Delphi 13 or later - Delphi 12 has no designide for Win64. Build Win32 in Delphi 12.'}
+{$IFEND}
 {$R *.res}
 {$ALIGN 8}
 {$ASSERTIONS ON}

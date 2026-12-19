@@ -1,8 +1,8 @@
 # BuildLens
 
-**Version 0.1.0**
+**Version 0.2.0**
 
-A **Delphi IDE plugin** (RAD Studio 12 / Delphi 12) that, after every build in
+A **Delphi IDE plugin** (Delphi 12 and Delphi 13, 32-bit and 64-bit IDE) that, after every build in
 the IDE, automatically reads the build log from the message window and presents
 it in a **dockable tool window** as clear statistics: errors, warnings, hints,
 the most frequent message codes, deprecated symbols and the files with the most
@@ -79,7 +79,15 @@ IDE via the **ToolsAPI**:
 
 ## Requirements
 
-- RAD Studio 12 / Delphi 12 (ToolsAPI; uses e.g. `INTAServices270`)
+- One of the supported IDEs (ToolsAPI; uses e.g. `INTAServices270`):
+
+  | IDE                          | BDS  | IDE executable    | Package          |
+  |------------------------------|------|-------------------|------------------|
+  | Delphi 12 Athens, 32-bit IDE | 23.0 | `bin\bds.exe`     | Win32 BPL        |
+  | Delphi 13 Florence, 32-bit IDE | 37.0 | `bin\bds.exe`   | Win32 BPL        |
+  | Delphi 13 Florence, 64-bit IDE | 37.0 | `bin64\bds.exe` | Win64 BPL        |
+
+  Delphi 12 has no 64-bit IDE. Delphi 11 and older are not supported.
 - Windows
 - A running IDE for building — see [Build note](#build-note)
 
@@ -90,36 +98,51 @@ IDE via the **ToolsAPI**:
 ### Setup (recommended)
 
 1. Close all running Delphi IDEs (`bds.exe`).
-2. Download `BuildLensSetup-0.1.0.exe` from the
+2. Download `BuildLensSetup-0.2.0.exe` from the
    [GitHub releases](https://github.com/nrodear/BuildLens/releases) and run it.
    The setup installs for the current user only and needs no administrator
    rights. Wizard languages: English and German.
-3. Start Delphi 12. The item **BuildLens** appears under **View**.
+3. Choose the IDEs: the setup offers only the IDEs it finds on this computer
+   (Delphi 12 32-bit, Delphi 13 32-bit, Delphi 13 64-bit) and preselects all
+   of them.
+4. Start Delphi. The item **BuildLens** appears under **View**.
 
-What the setup does:
+What the setup does, per selected IDE:
 
-- copies `BuildLens.bpl` to `%LOCALAPPDATA%\Programs\BuildLens\bpl`
-  (plus `README.md` and `LICENSE`),
-- registers the package under
-  `HKCU\Software\Embarcadero\BDS\23.0\Known Packages`,
-- removes a `Disabled Packages` entry for it, if present,
-- removes any other registration of `BuildLens.bpl` (for example one created
-  by *Install* from source in the IDE) and of the old `BuildLogStats.bpl` -
-  two registrations of the same package would break the IDE start.
+| IDE               | Installed file (below `%LOCALAPPDATA%\Programs\BuildLens`) | Registration (`HKCU\Software\Embarcadero\BDS\...`) |
+|-------------------|-------------------------------|---------------------------------|
+| Delphi 12, 32-bit | `bpl\d12\BuildLens.bpl`       | `23.0\Known Packages`           |
+| Delphi 13, 32-bit | `bpl\d13\BuildLens.bpl`       | `37.0\Known Packages`           |
+| Delphi 13, 64-bit | `bpl\d13x64\BuildLens.bpl`    | `37.0\Known Packages x64`       |
+
+- copies `README.md` and `LICENSE` to the installation folder,
+- removes a `Disabled Packages` entry for the installed package, if present,
+- removes any other registration of `BuildLens.bpl` in that IDE (for example
+  one created by *Install* from source in the IDE) and of the old
+  `BuildLogStats.bpl` - two registrations of the same package would break the
+  IDE start,
+- moves a 0.1.0 installation (`bpl\BuildLens.bpl`) to `bpl\d12`,
+- removes IDEs that are not selected (any more) from an earlier installation.
 
 Uninstall: **Settings › Apps › Installed apps › BuildLens** (or run
 `unins000.exe` in the installation folder). This removes only the
-registration made by the setup.
+registrations made by the setup.
 
-A portable archive `BuildLens-0.1.0-Win32.zip` (BPL, README, LICENSE) is also
-attached to each release; register the BPL manually via
-**Component › Install Packages… › Add…**.
+A portable archive `BuildLens-0.2.0.zip` is also attached to each release. It
+contains `d12\`, `d13\` and `d13x64\` (one `BuildLens.bpl` each), `README.md`
+and `LICENSE`; register the BPL of your IDE manually via
+**Component › Install Packages… › Add…** (in the 64-bit IDE, use the BPL from
+`d13x64\`).
 
 ### Install from source
 
 1. Open `BuildLens.dproj` in the RAD Studio IDE.
-2. In the Project Manager, **right-click** `BuildLens.bpl` → **Install**.
-3. The IDE loads the package and adds the item **BuildLens** under **View**.
+2. Select the platform that matches the IDE: **Win32** for the 32-bit IDE of
+   Delphi 12 or 13, **Win64** for the 64-bit IDE of Delphi 13. (Building Win64
+   in Delphi 12 stops with a clear message because Delphi 12 has no 64-bit
+   design-time support.)
+3. In the Project Manager, **right-click** `BuildLens.bpl` → **Install**.
+4. The IDE loads the package and adds the item **BuildLens** under **View**.
 
 Uninstall: **Tools › Options › IDE › Packages**, select `BuildLens IDE plugin`
 and remove it.
@@ -332,6 +355,11 @@ Depending on the Delphi edition (Starter/Community), the command-line compilers
 installed via the running IDE** (right-click › Install). For the same reason the
 plugin itself never starts a build (the former MSBuild button has been removed)
 – it only reads what the IDE writes to the message window while building.
+
+The same `BuildLens.dproj` builds all three packages with 0 errors, 0 warnings
+and 0 hints: Delphi 12 Win32 (output `Studio\23.0\Bpl`), Delphi 13 Win32
+(`Studio\37.0\Bpl`) and Delphi 13 Win64 (`Studio\37.0\Bpl\Win64`; built in the
+32-bit IDE of Delphi 13 with the platform switched to Win64).
 
 ---
 
